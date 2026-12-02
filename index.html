@@ -222,6 +222,7 @@ h3.sec{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:15
     <div class="filters">
       <input type="search" id="q" placeholder="Search title, employer, city…" aria-label="Search jobs">
       <button class="chip" id="fLmia" aria-pressed="false">LMIA confirmed</button>
+      <button class="chip" id="fIntl" aria-pressed="false">Open to international</button>
       <button class="chip" id="fHideSkip" aria-pressed="true">Hide done</button>
       <select class="chip" id="fAge" aria-label="Added within">
         <option value="">Added any time</option>
@@ -389,6 +390,7 @@ function filteredJobs(){
     if (removed[j.id]) return false;
     if (selProfile && !(j.profiles || []).includes(selProfile)) return false;
     if (lmiaOnly && j.lmiaC !== 'yes') return false;
+    if ($('#fIntl').getAttribute('aria-pressed') === 'true' && j.intl !== 'open') return false;
     if (prov && j.province !== prov) return false;
     if (noc && j.noc !== noc) return false;
     if (src && j.source !== src) return false;
@@ -434,6 +436,7 @@ function renderQueue(){
       <div class="badges">
         ${j.score ? `<span class="badge ${j.score >= 60 ? 'b-applied' : 'b-src'} mono">Match ${j.score}</span>` : ''}
         ${j.lmiaC === 'yes' ? '<span class="badge b-lmiac">LMIA ✓</span>' : (j.lmia === 'yes' ? '<span class="badge b-lmia">LMIA flag</span>' : '')}
+        ${j.intl === 'open' ? '<span class="badge b-applied">Intl OK</span>' : (j.intl === 'domestic' ? '<span class="badge b-skip">Domestic only</span>' : '')}
         ${PNP.has(j.province) ? '<span class="badge b-src">PNP-fav</span>' : ''}
         ${j.source && j.source !== 'jobbank' ? `<span class="badge b-src">${esc(j.source)}</span>` : ''}
         ${badgeFor(st)}
@@ -446,7 +449,7 @@ function renderQueue(){
 }
 function anyFilterActive(){
   return !!($('#q').value.trim() || $('#fProv').value || $('#fNoc').value || $('#fSrc').value || $('#fAge').value
-    || $('#fLmia').getAttribute('aria-pressed') === 'true'
+    || $('#fLmia').getAttribute('aria-pressed') === 'true' || $('#fIntl').getAttribute('aria-pressed') === 'true'
     || $('#fHideSkip').getAttribute('aria-pressed') !== 'true');
 }
 function refreshFilterLook(){
@@ -455,7 +458,7 @@ function refreshFilterLook(){
 }
 $('#fReset').addEventListener('click', () => {
   $('#q').value = ''; $('#fProv').value = ''; $('#fNoc').value = ''; $('#fSrc').value = ''; $('#fAge').value = '';
-  $('#fLmia').setAttribute('aria-pressed', 'false');
+  $('#fLmia').setAttribute('aria-pressed', 'false'); $('#fIntl').setAttribute('aria-pressed', 'false');
   $('#fHideSkip').setAttribute('aria-pressed', 'true');
   shown = 60; refreshFilterLook(); renderQueue();
 });
@@ -515,7 +518,7 @@ $('#clearBtn').addEventListener('click', async () => {
   }
   b.disabled = false;
 });
-['#fLmia','#fHideSkip'].forEach(sel => {
+['#fLmia','#fHideSkip','#fIntl'].forEach(sel => {
   $(sel).addEventListener('click', () => {
     const b = $(sel);
     b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
@@ -533,6 +536,7 @@ function openSheet(j){
     <div class="sub">${esc(j.employer)}${j.location ? ' · ' + esc(j.location) : ''}</div>
     <div class="badges">
       ${j.lmiaC === 'yes' ? '<span class="badge b-lmiac">LMIA confirmed</span>' : (j.lmia === 'yes' ? '<span class="badge b-lmia">LMIA flagged</span>' : '')}
+      ${j.intl === 'open' ? '<span class="badge b-applied">Open to international applicants</span>' : (j.intl === 'domestic' ? '<span class="badge b-skip">Posting says domestic only</span>' : '')}
       ${PNP.has(j.province) ? '<span class="badge b-src">PNP-favourable province</span>' : ''}
       ${badgeFor(st)}
     </div>
