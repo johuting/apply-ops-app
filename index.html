@@ -232,6 +232,10 @@ h3.sec{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:15
       <select class="chip" id="fProv" aria-label="Province"><option value="">All provinces</option></select>
       <select class="chip" id="fNoc" aria-label="NOC"><option value="">All NOCs</option></select>
       <select class="chip" id="fSrc" aria-label="Source"><option value="">All sources</option></select>
+      <select class="chip" id="fSort" aria-label="Sort">
+        <option value="score">Best match first</option>
+        <option value="new">Newest first</option>
+      </select>
       <button class="chip" id="fReset" hidden>✕ Reset filters</button>
     </div>
     <div id="queueList"></div>
@@ -393,7 +397,9 @@ function filteredJobs(){
     if (hideSkip && (st === 'skipped' || st === 'applied')) return false;
     if (q && !(`${j.title} ${j.employer} ${j.location}`.toLowerCase().includes(q))) return false;
     return true;
-  });
+  }).sort($('#fSort').value === 'new'
+    ? (a, b) => (b.seen || '').localeCompare(a.seen || '')
+    : (a, b) => (b.score || 0) - (a.score || 0) || (b.seen || '').localeCompare(a.seen || ''));
 }
 function renderProfileRow(){
   const row = $('#profileRow');
@@ -426,6 +432,7 @@ function renderQueue(){
         ${j.seen ? `<span><b>Added ${rel(j.seen)}</b></span>` : ''}
       </div>
       <div class="badges">
+        ${j.score ? `<span class="badge ${j.score >= 60 ? 'b-applied' : 'b-src'} mono">Match ${j.score}</span>` : ''}
         ${j.lmiaC === 'yes' ? '<span class="badge b-lmiac">LMIA ✓</span>' : (j.lmia === 'yes' ? '<span class="badge b-lmia">LMIA flag</span>' : '')}
         ${PNP.has(j.province) ? '<span class="badge b-src">PNP-fav</span>' : ''}
         ${j.source && j.source !== 'jobbank' ? `<span class="badge b-src">${esc(j.source)}</span>` : ''}
@@ -489,6 +496,7 @@ $('#moreBtn').addEventListener('click', () => { shown += 60; renderQueue(); });
   $('#fNoc').addEventListener(ev, () => { shown = 60; renderQueue(); });
   $('#fSrc').addEventListener(ev, () => { shown = 60; renderQueue(); });
   $('#fAge').addEventListener(ev, () => { shown = 60; renderQueue(); });
+  $('#fSort').addEventListener(ev, () => { shown = 60; renderQueue(); });
 });
 $('#clearBtn').addEventListener('click', async () => {
   const list = filteredJobs();
@@ -543,6 +551,11 @@ function openSheet(j){
       <button class="abtn a-skip" data-act="skipped">Skip</button>
       ${actions[j.id] ? '<button class="abtn a-undo" data-act="undo">Undo my mark</button>' : ''}
       <button class="abtn a-undo" data-act="remove">Remove from queue</button>
+    </div>
+    <div class="filters" style="padding:12px 0 0">
+      <a class="chip" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(j.employer)}" style="text-decoration:none">Company on LinkedIn</a>
+      <a class="chip" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(j.employer + ' recruiter')}" style="text-decoration:none">Find recruiters</a>
+      <a class="chip" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(j.employer + ' hiring manager')}" style="text-decoration:none">Find hiring managers</a>
     </div>
     ${j.jd ? '<div id="jdBox"></div>' : ''}`;
   if (j.jd) loadJD(j);
