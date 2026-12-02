@@ -176,6 +176,9 @@ select.chip{padding:6px 8px}
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 h3.sec{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:15px;margin:20px 0 8px;color:var(--ink2)}
+h3.sec.tier-0{color:var(--ok)}
+h3.sec.tier-1{color:var(--warn)}
+h3.sec.tier-2{color:var(--ink3)}
 
 /* setup screen */
 #setup{max-width:480px;margin:0 auto;padding:40px 20px}
@@ -422,9 +425,18 @@ function renderQueue(){
   const el = $('#queueList');
   if (!jobs.length){ el.innerHTML = '<p class="empty">No jobs loaded yet.</p>'; $('#moreBtn').hidden = true; return; }
   if (!list.length){ el.innerHTML = '<p class="empty">Nothing matches these filters.</p>'; $('#moreBtn').hidden = true; return; }
+  const tierOf = j => (j.score || 0) >= 60 ? 0 : (j.score || 0) >= 40 ? 1 : 2;
+  const TIER_LABELS = ['Apply first — sponsorship-ready', 'Worth a look — sponsor-type employers', 'The rest'];
+  const byScore = $('#fSort').value !== 'new';
+  let lastTier = -1;
   el.innerHTML = list.slice(0, shown).map(j => {
     const st = jobStatus(j);
-    return `<div class="card" data-id="${esc(j.id)}" role="button" tabindex="0">
+    let head = '';
+    if (byScore){
+      const t = tierOf(j);
+      if (t !== lastTier){ lastTier = t; head = `<h3 class="sec tier-${t}">${TIER_LABELS[t]}</h3>`; }
+    }
+    return head + `<div class="card" data-id="${esc(j.id)}" role="button" tabindex="0">
       <div class="row1"><span class="title">${esc(j.title)}</span></div>
       <div class="emp">${esc(j.employer)}${j.location ? ' · ' + esc(j.location) : ''}</div>
       <div class="meta">
