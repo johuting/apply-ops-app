@@ -182,9 +182,13 @@ select.chip{padding:6px 8px}
   padding:11px 20px;font:700 14px 'Public Sans',sans-serif;cursor:pointer;width:100%}
 .send[disabled]{opacity:.6}
 .hint{font-size:12px;color:var(--ink3);margin:8px 0 0}
+.checkrow{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;margin:2px 0 12px;cursor:pointer}
+.checkrow input{width:auto;margin:0;accent-color:var(--accent)}
 .inbox-item{border-left:3px solid var(--info);padding:8px 12px;margin-bottom:8px;background:var(--card);
-  border-radius:0 10px 10px 0;font-size:13px;word-break:break-all}
-.inbox-item .ts{color:var(--ink3);font-size:11px;font-family:'IBM Plex Mono',monospace}
+  border-radius:0 10px 10px 0;font-size:13px;word-break:break-all;box-shadow:var(--elev1)}
+.inbox-item .ts{color:var(--ink3);font-size:11px;font-family:'IBM Plex Mono',monospace;display:flex;align-items:center;gap:10px;margin-top:4px}
+.inbox-item .rmurl{appearance:none;border:0;background:none;color:var(--accent);cursor:pointer;
+  font:600 11px 'Public Sans',sans-serif;padding:2px 0;margin-left:auto}
 
 /* files */
 .file-card{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
@@ -192,8 +196,10 @@ select.chip{padding:6px 8px}
 .file-card .fi{flex:1;min-width:0}
 .file-card .fl{font-weight:600;font-size:14px}
 .file-card .fn{color:var(--ink3);font-size:11px;font-family:'IBM Plex Mono',monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-card{box-shadow:var(--elev1)}
 .file-card button{background:var(--ink);color:var(--paper);border:0;border-radius:9px;padding:9px 14px;
   font:700 13px 'Public Sans',sans-serif;cursor:pointer;flex-shrink:0}
+.file-card button[data-act="share"]{background:var(--accent);color:var(--accent-ink)}
 
 .note{background:var(--info-soft);color:var(--info);border-radius:10px;padding:10px 14px;font-size:13px;margin:14px 0}
 .toast{
@@ -241,7 +247,7 @@ h3.sec.tier-2{color:var(--ink3)}
   <nav class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-tab="queue">Queue<span class="n" id="nQueue"></span></button>
     <button role="tab" aria-selected="false" data-tab="pipeline">Pipeline<span class="n" id="nPipe"></span></button>
-    <button role="tab" aria-selected="false" data-tab="inbox">Inbox<span class="n" id="nInbox"></span></button>
+    <button role="tab" aria-selected="false" data-tab="inbox">Add Job<span class="n" id="nInbox"></span></button>
     <button role="tab" aria-selected="false" data-tab="files">Files</button>
   </nav>
 </header>
@@ -250,6 +256,11 @@ h3.sec.tier-2{color:var(--ink3)}
   <section class="panel active" id="panel-queue">
     <div class="filters" id="profileRow" style="padding-bottom:0"></div>
     <div class="stats" id="queueStats"></div>
+    <div class="filters" id="presetRow" style="padding-bottom:0">
+      <button class="chip" data-preset="ready" aria-pressed="false">🎯 Sponsorship-ready</button>
+      <button class="chip" data-preset="startups" aria-pressed="false">🚀 Startups</button>
+      <button class="chip" data-preset="fresh" aria-pressed="false">🆕 New this week</button>
+    </div>
     <div class="filters">
       <input type="search" id="q" placeholder="Search title, employer, city…" aria-label="Search jobs">
       <button class="chip" id="fLmia" aria-pressed="false">LMIA confirmed</button>
@@ -285,14 +296,15 @@ h3.sec.tier-2{color:var(--ink3)}
 
   <section class="panel" id="panel-inbox">
     <div class="formcard">
-      <label for="urlBox">Paste job URLs — one per line</label>
-      <textarea id="urlBox" placeholder="https://www.linkedin.com/jobs/view/…&#10;https://ca.indeed.com/…"></textarea>
+      <label for="urlBox">Found a job anywhere else? Drop the link here</label>
+      <textarea id="urlBox" placeholder="https://www.linkedin.com/jobs/view/…&#10;https://ca.indeed.com/…&#10;https://company.com/careers/…"></textarea>
       <label for="noteBox">Note (optional)</label>
-      <input type="text" id="noteBox" placeholder="e.g. from Indeed alert, looks like a strong fit">
-      <button class="send" id="sendUrls">Add to import queue</button>
-      <p class="hint">Claude picks these up next session, imports them into the queue, and tailors anything you flagged.</p>
+      <input type="text" id="noteBox" placeholder="e.g. from LinkedIn alert, looks like a strong fit">
+      <label class="checkrow"><input type="checkbox" id="wantTailor"> Also tailor a CV + cover letter for this job</label>
+      <button class="send" id="sendUrls">Add to the system</button>
+      <p class="hint">Works with LinkedIn, Indeed, Job Bank, or any careers page. On the next sync these are imported into the queue, scored against your profiles, and a CV is built if you ticked the box.</p>
     </div>
-    <h3 class="sec">Waiting for import</h3>
+    <h3 class="sec">Waiting for next sync</h3>
     <div id="inboxList"></div>
   </section>
 
@@ -496,10 +508,29 @@ function refreshFilterLook(){
   ['#fAge','#fProv','#fNoc','#fSrc'].forEach(sel => $(sel).classList.toggle('on', !!$(sel).value));
   $('#fReset').hidden = !anyFilterActive();
 }
-$('#fReset').addEventListener('click', () => {
+function resetFilters(){
   $('#q').value = ''; $('#fProv').value = ''; $('#fNoc').value = ''; $('#fSrc').value = ''; $('#fAge').value = '';
   $('#fLmia').setAttribute('aria-pressed', 'false'); $('#fIntl').setAttribute('aria-pressed', 'false');
   $('#fHideSkip').setAttribute('aria-pressed', 'true');
+  $('#fSort').value = 'score';
+}
+function clearPresetLook(){
+  document.querySelectorAll('#presetRow .chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
+}
+$('#fReset').addEventListener('click', () => {
+  resetFilters(); clearPresetLook();
+  shown = 60; refreshFilterLook(); renderQueue();
+});
+const PRESETS = {
+  ready:    () => { $('#fLmia').setAttribute('aria-pressed','true'); $('#fIntl').setAttribute('aria-pressed','true'); },
+  startups: () => { $('#fSrc').value = 'ats'; },
+  fresh:    () => { $('#fAge').value = '7'; $('#fSort').value = 'new'; },
+};
+$('#presetRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-preset]'); if (!b) return;
+  const wasOn = b.getAttribute('aria-pressed') === 'true';
+  resetFilters(); clearPresetLook();
+  if (!wasOn){ PRESETS[b.dataset.preset](); b.setAttribute('aria-pressed', 'true'); }
   shown = 60; refreshFilterLook(); renderQueue();
 });
 function renderQueueStats(){
@@ -534,12 +565,8 @@ function renderPipeStats(){
 }
 $('#moreBtn').addEventListener('click', () => { shown += 60; renderQueue(); });
 ['input','change'].forEach(ev => {
-  $('#q').addEventListener(ev, () => { shown = 60; renderQueue(); });
-  $('#fProv').addEventListener(ev, () => { shown = 60; renderQueue(); });
-  $('#fNoc').addEventListener(ev, () => { shown = 60; renderQueue(); });
-  $('#fSrc').addEventListener(ev, () => { shown = 60; renderQueue(); });
-  $('#fAge').addEventListener(ev, () => { shown = 60; renderQueue(); });
-  $('#fSort').addEventListener(ev, () => { shown = 60; renderQueue(); });
+  ['#q','#fProv','#fNoc','#fSrc','#fAge','#fSort'].forEach(sel =>
+    $(sel).addEventListener(ev, () => { clearPresetLook(); shown = 60; renderQueue(); }));
 });
 $('#clearBtn').addEventListener('click', async () => {
   const list = filteredJobs();
@@ -562,7 +589,7 @@ $('#clearBtn').addEventListener('click', async () => {
   $(sel).addEventListener('click', () => {
     const b = $(sel);
     b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
-    shown = 60; renderQueue();
+    clearPresetLook(); shown = 60; renderQueue();
   });
 });
 
@@ -690,53 +717,104 @@ $('#sendUrls').addEventListener('click', async () => {
   const urls = raw.split(/\s+/).filter(u => /^https?:\/\//i.test(u));
   if (!urls.length){ toast('No valid URLs found'); return; }
   const note = $('#noteBox').value.trim();
+  const want = $('#wantTailor').checked ? 'tailor' : '';
   const btn = $('#sendUrls'); btn.disabled = true;
   try {
     const ts = new Date().toISOString();
-    for (const url of urls) inbox.unshift({ url, note, ts, status: 'new' });
+    for (const url of urls) inbox.unshift({ url, note, want, ts, status: 'new' });
     await writeJSON('inbox.json', { items: inbox }, 'inbox: +' + urls.length + ' URL(s)');
-    $('#urlBox').value = ''; $('#noteBox').value = '';
-    toast(urls.length + (urls.length === 1 ? ' URL queued' : ' URLs queued'));
+    $('#urlBox').value = ''; $('#noteBox').value = ''; $('#wantTailor').checked = false;
+    toast(urls.length === 1 ? 'Added — imports on next sync' : urls.length + ' added — import on next sync');
     renderInbox();
   } catch(err){ toast('Could not save — check connection'); }
   btn.disabled = false;
 });
+function srcOf(url){
+  try {
+    const h = new URL(url).hostname.replace(/^www\./, '');
+    if (/linkedin\.com$/.test(h)) return 'LinkedIn';
+    if (/indeed\./.test(h)) return 'Indeed';
+    if (/jobbank\.gc\.ca$/.test(h)) return 'Job Bank';
+    if (/myworkdayjobs\.com$/.test(h)) return 'Workday';
+    if (/greenhouse\.io$|lever\.co$|ashbyhq\.com$/.test(h)) return 'Startup board';
+    return h;
+  } catch(e){ return 'link'; }
+}
 function renderInbox(){
   const pending = inbox.filter(i => i.status === 'new');
   $('#nInbox').textContent = pending.length || '';
-  $('#inboxList').innerHTML = pending.length ? pending.map(i => `
+  $('#inboxList').innerHTML = pending.length ? pending.map((i, idx) => `
     <div class="inbox-item">
-      <div>${esc(i.url)}</div>
+      <div class="badges" style="margin-bottom:4px">
+        <span class="badge b-src">${esc(srcOf(i.url))}</span>
+        ${i.want === 'tailor' ? '<span class="badge b-tailor">Tailor CV</span>' : ''}
+      </div>
+      <div style="word-break:break-all">${esc(i.url)}</div>
       ${i.note ? `<div style="color:var(--ink2)">${esc(i.note)}</div>` : ''}
-      <div class="ts">${esc((i.ts||'').replace('T',' ').slice(0,16))}</div>
-    </div>`).join('') : '<p class="empty">Import queue is empty.</p>';
+      <div class="ts">${esc((i.ts||'').replace('T',' ').slice(0,16))}
+        <button class="rmurl" data-url="${esc(i.url)}" data-ts="${esc(i.ts)}" aria-label="Remove">✕ remove</button></div>
+    </div>`).join('') : '<p class="empty">Nothing waiting. Paste a link above when you spot a job.</p>';
 }
+$('#inboxList').addEventListener('click', async e => {
+  const b = e.target.closest('.rmurl'); if (!b) return;
+  b.disabled = true;
+  const i = inbox.findIndex(x => x.url === b.dataset.url && x.ts === b.dataset.ts);
+  if (i === -1) return;
+  const [item] = inbox.splice(i, 1);
+  try {
+    await writeJSON('inbox.json', { items: inbox }, 'inbox: remove 1 URL');
+    toast('Removed'); renderInbox();
+  } catch(err){ inbox.splice(i, 0, item); toast('Could not save — check connection'); b.disabled = false; }
+});
 
 /* ---------- files ---------- */
 let fileIndex = [];
+const canShareFiles = !!(navigator.share && navigator.canShare);
 function renderFiles(){
-  $('#filesList').innerHTML = fileIndex.length ? fileIndex.map((f, i) => `
-    <div class="file-card">
+  const sorted = [...fileIndex].sort((a, b) => (b.added || '').localeCompare(a.added || ''));
+  $('#filesList').innerHTML = sorted.length ? sorted.map(f => {
+    const i = fileIndex.indexOf(f);
+    return `<div class="file-card">
       <div class="fi"><div class="fl">${esc(f.label)}</div>
         <div class="fn">${f.added ? 'Added ' + esc(f.added) + ' · ' : ''}${esc(f.name)}${f.size ? ' · ' + Math.round(f.size/1024) + ' KB' : ''}</div></div>
-      <button data-fi="${i}">Save</button>
-    </div>`).join('') : '<p class="empty">No documents yet.</p>';
+      ${canShareFiles ? `<button data-fi="${i}" data-act="share">Share</button>` : ''}
+      <button data-fi="${i}" data-act="save">Save</button>
+    </div>`;
+  }).join('') : '<p class="empty">No documents yet. Tailored CVs and cover letters land here after a sync.</p>';
+}
+async function fetchFileBlob(f){
+  const r = await gh('/contents/files/' + encodeURIComponent(f.name), { headers: { 'Accept': 'application/vnd.github.raw+json' } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return await r.blob();
 }
 $('#filesList').addEventListener('click', async e => {
   const b = e.target.closest('button[data-fi]'); if (!b) return;
   const f = fileIndex[+b.dataset.fi];
+  const act = b.dataset.act;
+  const label = b.textContent;
   b.disabled = true; b.textContent = '…';
   try {
-    const r = await gh('/contents/files/' + encodeURIComponent(f.name), { headers: { 'Accept': 'application/vnd.github.raw+json' } });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const blob = await r.blob();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = f.name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  } catch(err){ toast('Could not download'); }
-  b.disabled = false; b.textContent = 'Save';
+    const blob = await fetchFileBlob(f);
+    if (act === 'share'){
+      const type = f.name.endsWith('.docx')
+        ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        : (blob.type || 'application/octet-stream');
+      const file = new File([blob], f.name, { type });
+      if (navigator.canShare({ files: [file] })){
+        await navigator.share({ files: [file], title: f.name });
+      } else { throw new Error('share unsupported'); }
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = f.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    }
+  } catch(err){
+    if (err && err.name === 'AbortError'){ /* user closed the share sheet */ }
+    else toast(act === 'share' ? 'Sharing not available here — use Save' : 'Could not download');
+  }
+  b.disabled = false; b.textContent = label;
 });
 
 /* ---------- theme toggle: auto → light → dark ---------- */
