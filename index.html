@@ -1263,7 +1263,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-07.6';
+const APP_BUILD = '2026-12-07.7';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
@@ -1338,6 +1338,27 @@ $('#sheetBody').addEventListener('click', async e => {
   try { await navigator.clipboard.writeText(me[b.dataset.meCopy] || ''); toast('Copied'); }
   catch(err){ toast('Could not copy'); }
 });
+
+/* ---------- self-updating: detect a newer deployed build ---------- */
+async function checkForUpdate(){
+  try {
+    const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
+    const m = (await r.text()).match(/APP_BUILD = '([^']+)'/);
+    if (m && m[1] !== APP_BUILD){
+      let bar = document.getElementById('updateBar');
+      if (!bar){
+        bar = document.createElement('button');
+        bar.id = 'updateBar';
+        bar.textContent = '⬆ New version available — tap to update';
+        bar.style.cssText = 'position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:99;background:var(--accent);color:var(--accent-ink);border:0;border-radius:99px;padding:9px 16px;font:700 13px Public Sans,sans-serif;cursor:pointer;box-shadow:var(--elev2)';
+        bar.onclick = () => location.reload(true);
+        document.body.appendChild(bar);
+      }
+    }
+  } catch(e){}
+}
+setInterval(checkForUpdate, 5 * 60 * 1000);
+setTimeout(checkForUpdate, 8000);
 
 /* ---------- theme toggle: auto → light → dark ---------- */
 function applyTheme(t){
