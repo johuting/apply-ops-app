@@ -698,6 +698,14 @@ function openSheet(j){
       <button class="abtn a-research" data-act="research">🔎 Research pack + outreach draft</button>
     </div>
     <p class="hint" style="margin-top:2px">Both are built in the next Claude sync: the research pack digs into the company (recent news, likely pain points), names who to contact, and drafts the message to send them.</p>
+    ${j.applyEmail ? (() => {
+      const me = loadMe();
+      const subj = encodeURIComponent('Application for ' + j.title + ' position – Job Bank posting ' + j.id);
+      const bod = encodeURIComponent('Dear Hiring Team,\n\nI am applying for the ' + j.title + ' position advertised on Job Bank (posting ' + j.id + '). My CV is attached.\n\n[Replace this line with your cover letter text — Files tab, Preview, copy]\n\nKind regards,\n' + (me.name || '') + (me.phone ? '\n' + me.phone : ''));
+      return `<h3 class="sec" style="margin:16px 0 6px">This employer accepts email applications</h3>
+      <div class="actions"><a class="abtn a-applied" href="mailto:${esc(j.applyEmail)}?subject=${subj}&body=${bod}">✉️ Draft email to ${esc(j.applyEmail)}</a></div>
+      <p class="hint" style="margin-top:2px">Opens your mail app pre-addressed with a starter body. Attach the CV (Files → Share → your mail app), paste your cover text over the placeholder, send.</p>`;
+    })() : ''}
     <h3 class="sec" style="margin:16px 0 6px">Find the people</h3>
     <div class="actions">
       <a class="abtn a-open" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(j.employer)}">🏢 Company on LinkedIn</a>
@@ -959,7 +967,7 @@ $('#filesList').addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-06.5';
+const APP_BUILD = '2026-12-06.6';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
