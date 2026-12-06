@@ -707,6 +707,17 @@ function openSheet(j){
       <a class="abtn a-open" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(j.employer + ' recruiter')}">🧑‍💼 Recruiters</a>
       <a class="abtn a-open" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(j.employer + ' hiring manager')}">🎯 Hiring managers</a>
     </div>
+    ${(() => {
+      const sibs = jobs.filter(x => x.employer === j.employer && x.id !== j.id && !removed[x.id])
+        .sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 5);
+      if (!sibs.length) return '';
+      return `<h3 class="sec" style="margin:16px 0 6px">More roles at ${esc(j.employer)} (${sibs.length})</h3>
+      <p class="hint" style="margin:0 0 6px">Same recruiting team sees every application — apply to your strongest 1 or 2, not all. Highest match first:</p>` +
+      sibs.map(s => `<div class="card" data-id="${esc(s.id)}" role="button" tabindex="0" style="padding:9px 12px">
+        <div class="cbody"><div class="row1"><span class="title" style="font-size:13.5px">${esc(s.title)}</span>
+        <span class="badge b-src mono" style="margin-left:auto">Match ${s.score || 0}</span></div></div>
+      </div>`).join('');
+    })()}
     ${j.jd ? '<div id="jdBox"></div>' : ''}`;
   if (j.jd) loadJD(j);
   $('#backdrop').classList.add('show');
@@ -769,6 +780,8 @@ $('#sheet').addEventListener('click', async e => {
     mb.disabled = false; mb.textContent = l;
     return;
   }
+  const sib = e.target.closest('#sheetBody .card[data-id]');
+  if (sib){ const nj = jobs.find(x => x.id === sib.dataset.id); if (nj) openSheet(nj); return; }
   const b = e.target.closest('button[data-act]'); if (!b || !sheetJob) return;
   const act = b.dataset.act, j = sheetJob;
   b.disabled = true;
@@ -991,7 +1004,7 @@ $('#filesList').addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-06.7';
+const APP_BUILD = '2026-12-06.8';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
