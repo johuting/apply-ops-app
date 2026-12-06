@@ -931,6 +931,7 @@ $('#filesList').addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
+const APP_BUILD = '2026-12-06.4';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
@@ -951,12 +952,31 @@ $('#meBtn').addEventListener('click', () => {
         <button class="copyme" data-me-copy="${k}">Copy</button>
       </div>`).join('') + `</div>
     <h3 class="sec" style="margin-top:16px">Connection</h3>
-    <p class="hint" style="margin-bottom:8px">Repo: <span class="mono">${esc(cfg.repo || '')}</span></p>
+    <p class="hint" style="margin-bottom:8px">Repo: <span class="mono">${esc(cfg.repo || '')}</span> · App build: <span class="mono">${APP_BUILD}</span></p>
+    <button class="send" id="connTestBtn" style="background:var(--info);color:var(--paper);margin-bottom:8px">Test connection</button>
+    <p class="hint mono" id="connTestOut" style="word-break:break-all"></p>
     <button class="send" id="changeTokenBtn" style="background:var(--ink);color:var(--paper)">Change token…</button>`;
   $('#backdrop').classList.add('show');
   $('#sheet').classList.add('show');
 });
-$('#sheetBody').addEventListener('click', e => {
+$('#sheetBody').addEventListener('click', async e => {
+  if (e.target.closest('#connTestBtn')){
+    const b = e.target.closest('#connTestBtn'); b.disabled = true;
+    const out = [];
+    const chk = async (label, path, raw) => {
+      try {
+        const r = await gh('/contents/' + path, raw ? { headers: { 'Accept': 'application/vnd.github.raw+json' } } : {});
+        out.push(label + ': HTTP ' + r.status);
+      } catch(err){ out.push(label + ': network error'); }
+    };
+    await chk('queue raw', 'queue.json', true);
+    await chk('actions raw', 'actions.json', true);
+    await chk('actions meta', 'actions.json', false);
+    const el = document.getElementById('connTestOut');
+    if (el) el.textContent = out.join('  ·  ');
+    b.disabled = false;
+    return;
+  }
   if (!e.target.closest('#changeTokenBtn')) return;
   $('#suRepo').value = cfg.repo || '';
   $('#suToken').value = '';
