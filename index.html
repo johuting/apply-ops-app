@@ -528,9 +528,22 @@ function renderQueue(){
   const el = $('#queueList');
   if (!jobs.length){ el.innerHTML = '<p class="empty">No jobs loaded yet.</p>'; $('#moreBtn').hidden = true; return; }
   if (!list.length){ el.innerHTML = '<p class="empty">Nothing matches these filters.</p>'; $('#moreBtn').hidden = true; return; }
-  const tierOf = j => (j.score || 0) >= 60 ? 0 : (j.score || 0) >= 40 ? 1 : 2;
+  const score = j => j.score || 0;
   const TIER_LABELS = ['Apply first — sponsorship-ready', 'Worth a look — sponsor-type employers', 'The rest'];
   const byScore = $('#fSort').value !== 'new';
+  // Same-company roles cluster together, positioned by the company's best role,
+  // so a 1Password with five openings reads as one block, strongest first.
+  const best = {}, count = {};
+  for (const j of list){
+    best[j.employer] = Math.max(best[j.employer] || 0, score(j));
+    count[j.employer] = (count[j.employer] || 0) + 1;
+  }
+  if (byScore){
+    list.sort((a, b) => (best[b.employer] - best[a.employer])
+      || a.employer.localeCompare(b.employer)
+      || (score(b) - score(a)));
+  }
+  const tierOf = j => { const s = byScore ? best[j.employer] : score(j); return s >= 60 ? 0 : s >= 40 ? 1 : 2; };
   let lastTier = -1;
   el.innerHTML = list.slice(0, shown).map(j => {
     const st = jobStatus(j);
@@ -543,7 +556,7 @@ function renderQueue(){
       ${avatarHtml(j.employer)}
       <div class="cbody">
       <div class="row1"><span class="title">${esc(j.title)}</span></div>
-      <div class="emp"><b>${esc(j.employer)}</b>${j.location ? ' · ' + esc(j.location) : ''}</div>
+      <div class="emp"><b>${esc(j.employer)}</b>${j.location ? ' · ' + esc(j.location) : ''}${count[j.employer] > 1 ? ` · <span style="color:var(--info);font-weight:600">${count[j.employer]} roles here</span>` : ''}</div>
       <div class="meta">
         ${j.noc ? `<span class="mono">NOC ${esc(j.noc)}</span>` : ''}
         ${j.salary ? `<span class="mono">${esc(j.salary)}</span>` : ''}
@@ -708,14 +721,18 @@ function openSheet(j){
       <a class="abtn a-open" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(j.employer + ' hiring manager')}">🎯 Hiring managers</a>
     </div>
     ${(() => {
-      const sibs = jobs.filter(x => x.employer === j.employer && x.id !== j.id && !removed[x.id])
-        .sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 5);
-      if (!sibs.length) return '';
-      return `<h3 class="sec" style="margin:16px 0 6px">More roles at ${esc(j.employer)} (${sibs.length})</h3>
-      <p class="hint" style="margin:0 0 6px">Same recruiting team sees every application — apply to your strongest 1 or 2, not all. Highest match first:</p>` +
-      sibs.map(s => `<div class="card" data-id="${esc(s.id)}" role="button" tabindex="0" style="padding:9px 12px">
-        <div class="cbody"><div class="row1"><span class="title" style="font-size:13.5px">${esc(s.title)}</span>
-        <span class="badge b-src mono" style="margin-left:auto">Match ${s.score || 0}</span></div></div>
+      const fam = jobs.filter(x => x.employer === j.employer && !removed[x.id])
+        .sort((a, b) => (b.score || 0) - (a.score || 0));
+      if (fam.length < 2) return '';
+      const starIds = new Set(fam.slice(0, 2).map(x => x.id));
+      const sibs = fam.filter(x => x.id !== j.id).slice(0, 6);
+      const thisStar = starIds.has(j.id);
+      return `<h3 class="sec" style="margin:16px 0 6px">${esc(j.employer)} has ${fam.length} open roles here</h3>
+      <p class="hint" style="margin:0 0 6px">One recruiting team sees all your applications. Apply to the two starred roles${thisStar ? ' (this is one of them)' : ''}; mention one more in a cover letter. Tap 🔎 Research on a starred role and the pack explains the fit case for each.</p>` +
+      sibs.map(s => `<div class="card" data-id="${esc(s.id)}" role="button" tabindex="0" style="padding:9px 12px${starIds.has(s.id) ? ';border-color:var(--ok)' : ''}">
+        <div class="cbody"><div class="row1"><span class="title" style="font-size:13.5px">${starIds.has(s.id) ? '★ ' : ''}${esc(s.title)}</span>
+        <span class="badge ${starIds.has(s.id) ? 'b-applied' : 'b-src'} mono" style="margin-left:auto">${starIds.has(s.id) ? 'Apply · ' : ''}Match ${s.score || 0}</span></div>
+        ${badgeFor(jobStatus(s)) ? `<div class="badges">${badgeFor(jobStatus(s))}</div>` : ''}</div>
       </div>`).join('');
     })()}
     ${j.jd ? '<div id="jdBox"></div>' : ''}`;
@@ -1148,7 +1165,7 @@ $('#filesList').addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-07.1';
+const APP_BUILD = '2026-12-07.2';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
