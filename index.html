@@ -420,7 +420,17 @@ function saveErrMsg(err){
 }
 
 /* ---------- state ---------- */
-let jobs = [], apps = [], actions = {}, inbox = [], meta = null, hiddenApps = [];
+let jobs = [], apps = [], actions = {}, inbox = [], meta = null, hiddenApps = [], picks = {};
+// Which roles to star inside a multi-role company: Claude's explicit picks
+// (picks.json) win; otherwise top-2 by score, never leadership titles.
+const LEAD_RE = /\b(manager|director|vp|vice president|head of|principal|chief|staff)\b/i;
+function starsFor(emp, pool){
+  const p = picks[emp];
+  if (p && p.ids && p.ids.length) return new Set(p.ids);
+  const ic = pool.filter(x => !LEAD_RE.test(x.title || ''));
+  const basis = (ic.length ? ic : pool).slice().sort((a, b) => (b.score || 0) - (a.score || 0));
+  return new Set(basis.slice(0, 2).map(x => x.id));
+}
 let profiles = [], selProfile = '', removed = {};
 let shown = 60;
 const PNP = new Set(['SK','MB','NB','NS','PE','NL','AB']);
@@ -552,8 +562,7 @@ function renderQueue(){
   const fams = {}, top2 = {}, appliedAt = {};
   for (const j of list){ (fams[j.employer] = fams[j.employer] || []).push(j); }
   for (const emp in fams){
-    const f = fams[emp].slice().sort((a, b) => score(b) - score(a));
-    top2[emp] = new Set(f.slice(0, 2).map(x => x.id));
+    top2[emp] = starsFor(emp, fams[emp]);
     appliedAt[emp] = fams[emp].filter(x => jobStatus(x) === 'applied').length;
   }
   const pickBadge = j => {
@@ -725,6 +734,14 @@ function openSheet(j){
       ${actions[j.id] ? '<button class="abtn a-undo" data-act="undo">Undo my mark</button>' : ''}
       <button class="abtn a-undo" data-act="remove">Remove from queue</button>
     </div>
+    ${(() => {
+      const docs = fileIndex.map((f, i) => ({ f, i })).filter(x => x.f.job_id === j.id);
+      if (!docs.length) return '';
+      return '<h3 class="sec" style="margin:16px 0 6px">Documents ready for this job</h3>' + docs.map(x =>
+        `<div class="file-card" style="padding:9px 12px"><div class="fi"><div class="fl" style="font-size:13px">${esc(x.f.label)}</div></div>
+        <button data-fi="${x.i}" data-act="preview" style="background:var(--card);color:var(--ink);border:1px solid var(--line2)">Preview</button>
+        ${canShareFiles ? `<button data-fi="${x.i}" data-act="share">Share</button>` : `<button data-fi="${x.i}" data-act="save">Save</button>`}</div>`).join('');
+    })()}
     <h3 class="sec" style="margin:16px 0 6px">Build my application</h3>
     <div class="actions">
       <button class="abtn a-tailor" data-act="tailor">📄 Tailored CV + cover letter</button>
@@ -744,11 +761,12 @@ function openSheet(j){
       const fam = jobs.filter(x => x.employer === j.employer && !removed[x.id])
         .sort((a, b) => (b.score || 0) - (a.score || 0));
       if (fam.length < 2) return '';
-      const starIds = new Set(fam.slice(0, 2).map(x => x.id));
+      const starIds = starsFor(j.employer, fam);
       const sibs = fam.filter(x => x.id !== j.id).slice(0, 6);
       const thisStar = starIds.has(j.id);
+      const pnote = picks[j.employer] && picks[j.employer].note;
       return `<h3 class="sec" style="margin:16px 0 6px">${esc(j.employer)} has ${fam.length} open roles here</h3>
-      <p class="hint" style="margin:0 0 6px">One recruiting team sees all your applications. Apply to the two starred roles${thisStar ? ' (this is one of them)' : ''}; mention one more in a cover letter. Tap 🔎 Research on a starred role and the pack explains the fit case for each.</p>` +
+      <p class="hint" style="margin:0 0 6px">${pnote ? '<b>Claude’s call:</b> ' + esc(pnote) + ' ' : 'One recruiting team sees all your applications. Apply to the two starred roles' + (thisStar ? ' (this is one of them)' : '') + '; mention one more in a cover letter. '}Tap 🔎 Research on any role for the full fit case.</p>` +
       sibs.map(s => `<div class="card" data-id="${esc(s.id)}" role="button" tabindex="0" style="padding:9px 12px${starIds.has(s.id) ? ';border-color:var(--ok)' : ''}">
         <div class="cbody"><div class="row1"><span class="title" style="font-size:13.5px">${starIds.has(s.id) ? '★ ' : ''}${esc(s.title)}</span>
         <span class="badge ${starIds.has(s.id) ? 'b-applied' : 'b-src'} mono" style="margin-left:auto">${starIds.has(s.id) ? 'Apply · ' : ''}Match ${s.score || 0}</span></div>
@@ -1151,7 +1169,7 @@ async function fetchFileBlob(f){
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return await r.blob();
 }
-$('#filesList').addEventListener('click', async e => {
+document.addEventListener('click', async e => {
   const b = e.target.closest('button[data-fi]'); if (!b) return;
   const f = fileIndex[+b.dataset.fi];
   const act = b.dataset.act;
@@ -1221,7 +1239,7 @@ $('#filesList').addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-07.4';
+const APP_BUILD = '2026-12-07.5';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
@@ -1344,14 +1362,16 @@ function populateFilterOptions(){
 
 /* ---------- load ---------- */
 async function loadAll(){
-  const [qd, ad, act, inb, md, fi, pf, rm, ha] = await Promise.all([
+  const [qd, ad, act, inb, md, fi, pf, rm, ha, pk] = await Promise.all([
     readJSON('queue.json'), readJSON('apps.json'), readJSON('actions.json'),
     readJSON('inbox.json'), readJSON('meta.json'), readJSON('files/index.json'),
     readJSON('profiles.json'), readJSON('removed.json'), readJSON('hidden-apps.json'),
+    readJSON('picks.json'),
   ]);
   jobs = qd && qd.jobs || [];
   apps = ad && ad.rows || [];
   hiddenApps = ha && ha.keys || [];
+  picks = pk || {};
   actions = act || {};
   inbox = inb && inb.items || [];
   meta = md;
