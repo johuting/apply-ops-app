@@ -166,6 +166,10 @@ select.chip{padding:6px 8px}
 .a-applied{background:var(--ok-soft);color:var(--ok)}
 .a-short{background:var(--info-soft);color:var(--info)}
 .a-tailor{background:var(--accent-soft);color:var(--accent)}
+.a-research{background:var(--info-soft);color:var(--info)}
+.merow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.merow input{flex:1;padding:9px 11px;border:1px solid var(--line2);border-radius:9px;background:var(--paper);color:var(--ink);font:400 13.5px 'Public Sans',sans-serif}
+.merow button{background:var(--ink);color:var(--paper);border:0;border-radius:9px;padding:9px 12px;font:700 12px 'Public Sans',sans-serif;cursor:pointer;flex-shrink:0}
 .a-skip{background:var(--skip-soft);color:var(--skip)}
 .a-undo{grid-column:1/-1;background:none;border:1px dashed var(--line2);color:var(--ink3)}
 
@@ -241,6 +245,7 @@ h3.sec.tier-2{color:var(--ink3)}
   <div class="brand">
     <h1>Apply Ops<span class="dot">.</span></h1>
     <span class="sync" id="syncLabel">loading…</span>
+    <button class="iconbtn" id="meBtn" title="My details for form autofill" aria-label="My details">👤</button>
     <button class="iconbtn" id="themeBtn" title="Theme: auto" aria-label="Switch theme">◐</button>
     <button class="iconbtn" id="refreshBtn" title="Refresh jobs now" aria-label="Refresh jobs now">↻</button>
   </div>
@@ -365,18 +370,25 @@ async function fetchSha(path){
 function b64encodeUtf8(str){
   return btoa(String.fromCharCode(...new TextEncoder().encode(str)));
 }
-async function writeJSON(path, obj, message){
+async function writeJSON(path, obj, message, isRetry){
   const sha = shas[path] !== undefined ? shas[path] : await fetchSha(path);
   const body = { message, content: b64encodeUtf8(JSON.stringify(obj, null, 1)) };
   if (sha) body.sha = sha;
   const r = await gh('/contents/' + path, { method: 'PUT', body: JSON.stringify(body) });
-  if (r.status === 409){ // sha conflict — refetch and retry once
+  if ((r.status === 409 || r.status === 422) && !isRetry){ // stale sha — refetch and retry once
     shas[path] = await fetchSha(path);
-    return writeJSON(path, obj, message);
+    return writeJSON(path, obj, message, true);
   }
-  if (!r.ok) throw new Error('write ' + path + ': HTTP ' + r.status);
+  if (!r.ok){ const e = new Error('write ' + path + ': HTTP ' + r.status); e.status = r.status; throw e; }
   const j = await r.json();
   shas[path] = j.content.sha;
+}
+function saveErrMsg(err){
+  const s = err && err.status;
+  if (s === 401) return 'Token rejected (expired?) — reload and reconnect with a fresh token';
+  if (s === 403 || s === 404) return 'Token cannot write — it needs Contents: Read and write on the data repo';
+  if (s) return 'GitHub error HTTP ' + s + ' — try again';
+  return 'Could not save — check connection';
 }
 
 /* ---------- state ---------- */
@@ -420,6 +432,7 @@ function badgeFor(st){
   return { applied:'<span class="badge b-applied">Applied</span>',
     shortlist:'<span class="badge b-short">Shortlist</span>',
     tailor:'<span class="badge b-tailor">Tailor requested</span>',
+    research:'<span class="badge b-short">Research requested</span>',
     skipped:'<span class="badge b-skip">Skipped</span>' }[st] || '';
 }
 function filteredJobs(){
@@ -581,7 +594,7 @@ $('#clearBtn').addEventListener('click', async () => {
     renderQueue();
   } catch(err){
     for (const j of list) delete removed[j.id];
-    toast('Could not save — check connection');
+    toast(saveErrMsg(err));
   }
   b.disabled = false;
 });
@@ -618,15 +631,21 @@ function openSheet(j){
       <a class="abtn a-open" href="${esc(j.url)}" target="_blank" rel="noopener">Open posting ↗</a>
       <button class="abtn a-applied" data-act="applied">✓ I applied</button>
       <button class="abtn a-short" data-act="shortlist">☆ Shortlist</button>
-      <button class="abtn a-tailor" data-act="tailor">Request tailored CV</button>
       <button class="abtn a-skip" data-act="skipped">Skip</button>
       ${actions[j.id] ? '<button class="abtn a-undo" data-act="undo">Undo my mark</button>' : ''}
       <button class="abtn a-undo" data-act="remove">Remove from queue</button>
     </div>
-    <div class="filters" style="padding:12px 0 0">
-      <a class="chip" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(j.employer)}" style="text-decoration:none">Company on LinkedIn</a>
-      <a class="chip" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(j.employer + ' recruiter')}" style="text-decoration:none">Find recruiters</a>
-      <a class="chip" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(j.employer + ' hiring manager')}" style="text-decoration:none">Find hiring managers</a>
+    <h3 class="sec" style="margin:16px 0 6px">Build my application</h3>
+    <div class="actions">
+      <button class="abtn a-tailor" data-act="tailor">📄 Tailored CV + cover letter</button>
+      <button class="abtn a-research" data-act="research">🔎 Research pack + outreach draft</button>
+    </div>
+    <p class="hint" style="margin-top:2px">Both are built in the next Claude sync: the research pack digs into the company (recent news, likely pain points), names who to contact, and drafts the message to send them.</p>
+    <h3 class="sec" style="margin:16px 0 6px">Find the people</h3>
+    <div class="actions">
+      <a class="abtn a-open" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(j.employer)}">🏢 Company on LinkedIn</a>
+      <a class="abtn a-open" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(j.employer + ' recruiter')}">🧑‍💼 Recruiters</a>
+      <a class="abtn a-open" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(j.employer + ' hiring manager')}">🎯 Hiring managers</a>
     </div>
     ${j.jd ? '<div id="jdBox"></div>' : ''}`;
   if (j.jd) loadJD(j);
@@ -679,11 +698,11 @@ $('#sheet').addEventListener('click', async e => {
       profile: (j.profiles || [])[0] || '' };
     await writeJSON('actions.json', actions,
       (act === 'undo' ? 'undo mark: ' : act + ': ') + j.employer + ' — ' + j.title);
-    toast({applied:'Marked applied',shortlist:'Shortlisted',tailor:'Tailor requested — ready next session',skipped:'Skipped',undo:'Mark removed'}[act] || 'Saved');
+    toast({applied:'Marked applied',shortlist:'Shortlisted',tailor:'Tailor requested — ready next sync',research:'Research pack requested — ready next sync',skipped:'Skipped',undo:'Mark removed'}[act] || 'Saved');
     closeSheet(); renderQueue(); renderPipeline();
   } catch(err){
     b.disabled = false;
-    toast('Could not save — check connection');
+    toast(saveErrMsg(err));
   }
 });
 
@@ -726,7 +745,7 @@ $('#sendUrls').addEventListener('click', async () => {
     $('#urlBox').value = ''; $('#noteBox').value = ''; $('#wantTailor').checked = false;
     toast(urls.length === 1 ? 'Added — imports on next sync' : urls.length + ' added — import on next sync');
     renderInbox();
-  } catch(err){ toast('Could not save — check connection'); }
+  } catch(err){ toast(saveErrMsg(err)); }
   btn.disabled = false;
 });
 function srcOf(url){
@@ -764,7 +783,7 @@ $('#inboxList').addEventListener('click', async e => {
   try {
     await writeJSON('inbox.json', { items: inbox }, 'inbox: remove 1 URL');
     toast('Removed'); renderInbox();
-  } catch(err){ inbox.splice(i, 0, item); toast('Could not save — check connection'); b.disabled = false; }
+  } catch(err){ inbox.splice(i, 0, item); toast(saveErrMsg(err)); b.disabled = false; }
 });
 
 /* ---------- files ---------- */
@@ -815,6 +834,41 @@ $('#filesList').addEventListener('click', async e => {
     else toast(act === 'share' ? 'Sharing not available here — use Save' : 'Could not download');
   }
   b.disabled = false; b.textContent = label;
+});
+
+/* ---------- my details (device-local autofill helper) ---------- */
+const ME_FIELDS = [
+  ['name','Full name'],['email','Email'],['phone','Phone'],
+  ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
+  ['linkedin','LinkedIn URL'],['github','GitHub URL'],
+];
+function loadMe(){ try { return JSON.parse(localStorage.getItem('ao-me') || '{}'); } catch(e){ return {}; } }
+$('#meBtn').addEventListener('click', () => {
+  sheetJob = null;
+  const me = loadMe();
+  $('#sheetBody').innerHTML = `
+    <h2>My details</h2>
+    <div class="sub">For pasting into application forms. Saved on this device only — never synced, never uploaded.</div>
+    <div style="margin-top:12px">` +
+    ME_FIELDS.map(([k, label]) => `
+      <label style="font-weight:600;font-size:12px;display:block;margin-bottom:3px">${label}</label>
+      <div class="merow">
+        <input data-me="${k}" value="${esc(me[k] || '')}" autocomplete="off">
+        <button class="copyme" data-me-copy="${k}">Copy</button>
+      </div>`).join('') + `</div>`;
+  $('#backdrop').classList.add('show');
+  $('#sheet').classList.add('show');
+});
+$('#sheetBody').addEventListener('input', e => {
+  const inp = e.target.closest('input[data-me]'); if (!inp) return;
+  const me = loadMe(); me[inp.dataset.me] = inp.value;
+  try { localStorage.setItem('ao-me', JSON.stringify(me)); } catch(err){}
+});
+$('#sheetBody').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-me-copy]'); if (!b) return;
+  const me = loadMe();
+  try { await navigator.clipboard.writeText(me[b.dataset.meCopy] || ''); toast('Copied'); }
+  catch(err){ toast('Could not copy'); }
 });
 
 /* ---------- theme toggle: auto → light → dark ---------- */
