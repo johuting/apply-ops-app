@@ -852,7 +852,8 @@ $('#sheet').addEventListener('click', async e => {
   }
   const sib = e.target.closest('#sheetBody .card[data-id]');
   if (sib){ const nj = jobs.find(x => x.id === sib.dataset.id); if (nj) openSheet(nj); return; }
-  const b = e.target.closest('button[data-act]'); if (!b || !sheetJob) return;
+  const b = e.target.closest('button[data-act]');
+  if (!b || b.dataset.fi !== undefined || !sheetJob) return; // data-fi buttons are file actions, not job marks
   const act = b.dataset.act, j = sheetJob;
   b.disabled = true;
   try {
@@ -1274,7 +1275,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-07.8';
+const APP_BUILD = '2026-12-07.9';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
