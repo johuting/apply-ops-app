@@ -754,7 +754,8 @@ function openSheet(j){
       return '<h3 class="sec" style="margin:16px 0 6px">Documents ready for this job</h3>' + docs.map(x =>
         `<div class="file-card" style="padding:9px 12px"><div class="fi"><div class="fl" style="font-size:13px">${esc(x.f.label)}</div></div>
         <button data-fi="${x.i}" data-act="preview" style="background:var(--card);color:var(--ink);border:1px solid var(--line2)">Preview</button>
-        ${canShareFiles ? `<button data-fi="${x.i}" data-act="share">Share</button>` : `<button data-fi="${x.i}" data-act="save">Save</button>`}</div>`).join('');
+        ${canShareFiles ? `<button data-fi="${x.i}" data-act="share">Share</button>` : ''}
+        <button data-fi="${x.i}" data-act="save">Save</button></div>`).join('');
     })()}
     <h3 class="sec" style="margin:16px 0 6px">Build my application</h3>
     <div class="actions">
@@ -1016,7 +1017,17 @@ $('#inboxList').addEventListener('click', async e => {
 let fileIndex = [];
 const canShareFiles = !!(navigator.share && navigator.canShare);
 function renderFiles(){
-  const sorted = [...fileIndex].sort((a, b) => (b.added || '').localeCompare(a.added || ''));
+  // Stable grouping: documents for the same job stay together (CV first),
+  // groups ordered by their newest delivery. No more shuffling when one
+  // half of a pair gets rebuilt.
+  const gkey = f => f.job_id || f.name;
+  const gmax = {};
+  for (const f of fileIndex) gmax[gkey(f)] = Math.max(gmax[gkey(f)] || 0, Date.parse(f.added) || 0);
+  const sorted = [...fileIndex].sort((a, b) =>
+    (gmax[gkey(b)] - gmax[gkey(a)]) ||
+    gkey(a).localeCompare(gkey(b)) ||
+    ((/cover/i.test(a.name) ? 1 : 0) - (/cover/i.test(b.name) ? 1 : 0)) ||
+    a.name.localeCompare(b.name));
   $('#filesList').innerHTML = sorted.length ? sorted.map(f => {
     const i = fileIndex.indexOf(f);
     return `<div class="file-card">
@@ -1263,7 +1274,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-07.7';
+const APP_BUILD = '2026-12-07.8';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
