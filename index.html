@@ -366,22 +366,35 @@ async function readJSON(path){
   // capture sha for later writes via a HEAD-ish metadata call only when needed
   return await r.json();
 }
+async function rawBlobSha(path){
+  // Compute the git blob sha locally from the raw file bytes — works whenever
+  // raw reads work, even if the contents-metadata endpoint misbehaves.
+  const r = await gh('/contents/' + path, { headers: { 'Accept': 'application/vnd.github.raw+json' } });
+  if (!r.ok) return null; // genuinely missing (or unreadable) — PUT without sha creates it
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  const head = new TextEncoder().encode('blob ' + bytes.length + '\0');
+  const buf = new Uint8Array(head.length + bytes.length);
+  buf.set(head); buf.set(bytes, head.length);
+  const h = await crypto.subtle.digest('SHA-1', buf);
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
 async function fetchSha(path){
-  const r = await gh('/contents/' + path);
-  if (r.status === 404) return null;
-  if (!r.ok){ const e = new Error('sha ' + path + ': HTTP ' + r.status); e.status = r.status; try { e.gh = (await r.json()).message || ''; } catch(x){} throw e; }
-  const j = await r.json();
-  return j.sha;
+  try {
+    const r = await gh('/contents/' + path);
+    if (r.ok){ const j = await r.json(); if (j && j.sha) return j.sha; }
+  } catch(e){}
+  return await rawBlobSha(path);
 }
 function b64encodeUtf8(str){
   return btoa(String.fromCharCode(...new TextEncoder().encode(str)));
 }
 async function writeJSON(path, obj, message, isRetry){
-  const sha = shas[path] !== undefined ? shas[path] : await fetchSha(path);
+  const sha = shas[path] || await fetchSha(path); // never trust a cached null
   const body = { message, content: b64encodeUtf8(JSON.stringify(obj, null, 1)) };
   if (sha) body.sha = sha;
   const r = await gh('/contents/' + path, { method: 'PUT', body: JSON.stringify(body) });
-  if ((r.status === 409 || r.status === 422) && !isRetry){ // stale sha — refetch and retry once
+  if ((r.status === 409 || r.status === 422) && !isRetry){ // stale/missing sha — refetch and retry once
+    delete shas[path];
     shas[path] = await fetchSha(path);
     return writeJSON(path, obj, message, true);
   }
