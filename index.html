@@ -544,6 +544,21 @@ function renderQueue(){
       || (score(b) - score(a)));
   }
   const tierOf = j => { const s = byScore ? best[j.employer] : score(j); return s >= 60 ? 0 : s >= 40 ? 1 : 2; };
+  // Star the top 2 roles inside each multi-role company; once 2 are applied,
+  // the rest of that company shows as covered instead of tempting.
+  const fams = {}, top2 = {}, appliedAt = {};
+  for (const j of list){ (fams[j.employer] = fams[j.employer] || []).push(j); }
+  for (const emp in fams){
+    const f = fams[emp].slice().sort((a, b) => score(b) - score(a));
+    top2[emp] = new Set(f.slice(0, 2).map(x => x.id));
+    appliedAt[emp] = fams[emp].filter(x => jobStatus(x) === 'applied').length;
+  }
+  const pickBadge = j => {
+    if (count[j.employer] < 2 || jobStatus(j) === 'applied') return '';
+    if (appliedAt[j.employer] >= 2) return '<span class="badge b-skip">Covered · 2 applied here</span>';
+    if (top2[j.employer].has(j.id)) return '<span class="badge b-applied">★ Top pick here</span>';
+    return '';
+  };
   let lastTier = -1;
   el.innerHTML = list.slice(0, shown).map(j => {
     const st = jobStatus(j);
@@ -564,6 +579,7 @@ function renderQueue(){
         ${j.seen ? `<span><b>Added ${rel(j.seen)}</b></span>` : ''}
       </div>
       <div class="badges">
+        ${pickBadge(j)}
         ${closesBadge(j)}
         ${j.score ? `<span class="badge ${j.score >= 60 ? 'b-applied' : 'b-src'} mono">Match ${j.score}</span>` : ''}
         ${j.lmiaC === 'yes' ? '<span class="badge b-lmiac">LMIA ✓</span>' : (j.lmia === 'yes' ? '<span class="badge b-lmia">LMIA flag</span>' : '')}
@@ -1165,7 +1181,7 @@ $('#filesList').addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-07.2';
+const APP_BUILD = '2026-12-07.3';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
