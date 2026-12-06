@@ -109,10 +109,16 @@ select.chip{padding:6px 8px}
 .card{
   background:var(--card);border:1px solid var(--line);border-radius:12px;
   padding:12px 14px;margin-bottom:8px;cursor:pointer;
-  display:flex;flex-direction:column;gap:5px;
+  display:flex;flex-direction:row;gap:11px;align-items:flex-start;
   box-shadow:var(--elev1);
   transition:box-shadow .15s ease, transform .15s ease, border-color .15s ease;
 }
+.card .cbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.avatar{width:38px;height:38px;border-radius:10px;flex-shrink:0;position:relative;overflow:hidden;
+  border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center;margin-top:1px}
+.avatar img{width:26px;height:26px;object-fit:contain;position:absolute}
+.avletter{width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  font:800 16px 'Bricolage Grotesque',sans-serif}
 .card:active{border-color:var(--line2)}
 @media (hover:hover){
   .card:hover{box-shadow:var(--elev2);transform:translateY(-1px);border-color:var(--line2)}
@@ -448,6 +454,23 @@ function jobStatus(j){
   if (a) return a.action;
   return j.status === 'applied' ? 'applied' : 'new';
 }
+/* company logos: known domains get a real favicon, everyone else a tinted initial */
+const LOGO_DOMAINS = {
+  'TD Bank':'td.com','BMO':'bmo.com','CIBC':'cibc.com','Sun Life':'sunlife.com','Manulife':'manulife.com',
+  'Wealthsimple':'wealthsimple.com','1Password':'1password.com','KOHO':'koho.ca','Neo Financial':'neofinancial.com',
+  'Cohere':'cohere.com','Faire':'faire.com','Tenstorrent':'tenstorrent.com','Waabi':'waabi.ai',
+  'RBC':'rbc.com','Scotiabank':'scotiabank.com','McDonalds Restaurants':'mcdonalds.ca',
+};
+const AV_TONES = [['var(--accent-soft)','var(--accent)'],['var(--info-soft)','var(--info)'],['var(--ok-soft)','var(--ok)'],['var(--warn-soft)','var(--warn)']];
+function avatarHtml(name){
+  const n = name || '?';
+  const d = LOGO_DOMAINS[n];
+  let h = 0; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
+  const [bg, fg] = AV_TONES[h % AV_TONES.length];
+  const letter = `<span class="avletter" style="background:${bg};color:${fg}">${esc(n[0].toUpperCase())}</span>`;
+  if (!d) return `<span class="avatar">${letter}</span>`;
+  return `<span class="avatar">${letter}<img loading="lazy" src="https://www.google.com/s2/favicons?domain=${d}&sz=64" alt="" onload="this.previousElementSibling.style.display='none'" onerror="this.remove()"></span>`;
+}
 function closesBadge(j){
   if (!j.until) return '';
   const days = Math.ceil((Date.parse(j.until) - Date.now()) / 86400000);
@@ -517,8 +540,10 @@ function renderQueue(){
       if (t !== lastTier){ lastTier = t; head = `<h3 class="sec tier-${t}">${TIER_LABELS[t]}</h3>`; }
     }
     return head + `<div class="card" data-id="${esc(j.id)}" role="button" tabindex="0">
+      ${avatarHtml(j.employer)}
+      <div class="cbody">
       <div class="row1"><span class="title">${esc(j.title)}</span></div>
-      <div class="emp">${esc(j.employer)}${j.location ? ' · ' + esc(j.location) : ''}</div>
+      <div class="emp"><b>${esc(j.employer)}</b>${j.location ? ' · ' + esc(j.location) : ''}</div>
       <div class="meta">
         ${j.noc ? `<span class="mono">NOC ${esc(j.noc)}</span>` : ''}
         ${j.salary ? `<span class="mono">${esc(j.salary)}</span>` : ''}
@@ -533,6 +558,7 @@ function renderQueue(){
         ${PNP.has(j.province) ? '<span class="badge b-src">PNP-fav</span>' : ''}
         ${j.source && j.source !== 'jobbank' ? `<span class="badge b-src">${esc(j.source)}</span>` : ''}
         ${badgeFor(st)}
+      </div>
       </div>
     </div>`;
   }).join('');
@@ -640,8 +666,10 @@ function openSheet(j){
   sheetJob = j;
   const st = jobStatus(j);
   $('#sheetBody').innerHTML = `
-    <h2>${esc(j.title)}</h2>
-    <div class="sub">${esc(j.employer)}${j.location ? ' · ' + esc(j.location) : ''}</div>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:4px">${avatarHtml(j.employer)}
+      <div style="min-width:0"><h2 style="margin:0">${esc(j.title)}</h2>
+      <div class="sub" style="margin:0"><b>${esc(j.employer)}</b>${j.location ? ' · ' + esc(j.location) : ''}</div></div>
+    </div>
     <div class="badges">
       ${j.lmiaC === 'yes' ? '<span class="badge b-lmiac">LMIA confirmed</span>' : (j.lmia === 'yes' ? '<span class="badge b-lmia">LMIA flagged</span>' : '')}
       ${j.intl === 'open' ? '<span class="badge b-applied">Open to international applicants</span>' : (j.intl === 'domestic' ? '<span class="badge b-skip">Posting says domestic only</span>' : '')}
@@ -931,7 +959,7 @@ $('#filesList').addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-06.4';
+const APP_BUILD = '2026-12-06.5';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
