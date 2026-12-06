@@ -369,7 +369,7 @@ async function readJSON(path){
 async function fetchSha(path){
   const r = await gh('/contents/' + path);
   if (r.status === 404) return null;
-  if (!r.ok) throw new Error('sha ' + path + ': HTTP ' + r.status);
+  if (!r.ok){ const e = new Error('sha ' + path + ': HTTP ' + r.status); e.status = r.status; try { e.gh = (await r.json()).message || ''; } catch(x){} throw e; }
   const j = await r.json();
   return j.sha;
 }
@@ -385,15 +385,16 @@ async function writeJSON(path, obj, message, isRetry){
     shas[path] = await fetchSha(path);
     return writeJSON(path, obj, message, true);
   }
-  if (!r.ok){ const e = new Error('write ' + path + ': HTTP ' + r.status); e.status = r.status; throw e; }
+  if (!r.ok){ const e = new Error('write ' + path + ': HTTP ' + r.status); e.status = r.status; try { e.gh = (await r.json()).message || ''; } catch(x){} throw e; }
   const j = await r.json();
   shas[path] = j.content.sha;
 }
 function saveErrMsg(err){
   const s = err && err.status;
-  if (s === 401) return 'Token rejected (expired?) — reload and reconnect with a fresh token';
-  if (s === 403 || s === 404) return 'Token cannot write — it needs Contents: Read and write on the data repo';
-  if (s) return 'GitHub error HTTP ' + s + ' — try again';
+  const gh = err && err.gh ? ' (GitHub says: "' + err.gh + '")' : '';
+  if (s === 401) return 'Token rejected or expired — tap 👤 then "Change token" to reconnect' + gh;
+  if (s === 403 || s === 404) return 'Token cannot write — it needs Contents: Read and write. Tap 👤 then "Change token"' + gh;
+  if (s) return 'GitHub error HTTP ' + s + gh;
   return 'Could not save — check connection';
 }
 
@@ -935,9 +936,21 @@ $('#meBtn').addEventListener('click', () => {
       <div class="merow">
         <input data-me="${k}" value="${esc(me[k] || '')}" autocomplete="off">
         <button class="copyme" data-me-copy="${k}">Copy</button>
-      </div>`).join('') + `</div>`;
+      </div>`).join('') + `</div>
+    <h3 class="sec" style="margin-top:16px">Connection</h3>
+    <p class="hint" style="margin-bottom:8px">Repo: <span class="mono">${esc(cfg.repo || '')}</span></p>
+    <button class="send" id="changeTokenBtn" style="background:var(--ink);color:var(--paper)">Change token…</button>`;
   $('#backdrop').classList.add('show');
   $('#sheet').classList.add('show');
+});
+$('#sheetBody').addEventListener('click', e => {
+  if (!e.target.closest('#changeTokenBtn')) return;
+  $('#suRepo').value = cfg.repo || '';
+  $('#suToken').value = '';
+  cfg.token = ''; saveCfg();
+  closeSheet();
+  $('#app').hidden = true;
+  $('#setup').hidden = false;
 });
 $('#sheetBody').addEventListener('input', e => {
   const inp = e.target.closest('input[data-me]'); if (!inp) return;
