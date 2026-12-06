@@ -191,8 +191,9 @@ select.chip{padding:6px 8px}
 .inbox-item{border-left:3px solid var(--info);padding:8px 12px;margin-bottom:8px;background:var(--card);
   border-radius:0 10px 10px 0;font-size:13px;word-break:break-all;box-shadow:var(--elev1)}
 .inbox-item .ts{color:var(--ink3);font-size:11px;font-family:'IBM Plex Mono',monospace;display:flex;align-items:center;gap:10px;margin-top:4px}
-.inbox-item .rmurl{appearance:none;border:0;background:none;color:var(--accent);cursor:pointer;
-  font:600 11px 'Public Sans',sans-serif;padding:2px 0;margin-left:auto}
+.rmurl{appearance:none;border:0;background:none;color:var(--accent);cursor:pointer;
+  font:600 11px 'Public Sans',sans-serif;padding:2px 0}
+.inbox-item .rmurl{margin-left:auto}
 
 /* files */
 .file-card{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
@@ -392,7 +393,7 @@ function saveErrMsg(err){
 }
 
 /* ---------- state ---------- */
-let jobs = [], apps = [], actions = {}, inbox = [], meta = null;
+let jobs = [], apps = [], actions = {}, inbox = [], meta = null, hiddenApps = [];
 let profiles = [], selProfile = '', removed = {};
 let shown = 60;
 const PNP = new Set(['SK','MB','NB','NS','PE','NL','AB']);
@@ -427,6 +428,13 @@ function jobStatus(j){
   const a = actions[j.id];
   if (a) return a.action;
   return j.status === 'applied' ? 'applied' : 'new';
+}
+function closesBadge(j){
+  if (!j.until) return '';
+  const days = Math.ceil((Date.parse(j.until) - Date.now()) / 86400000);
+  if (days < 0) return '<span class="badge b-skip">Closed</span>';
+  if (days <= 7) return `<span class="badge b-lmiac">Closes in ${days === 0 ? 'hours' : days + 'd'}</span>`;
+  return '';
 }
 function badgeFor(st){
   return { applied:'<span class="badge b-applied">Applied</span>',
@@ -499,6 +507,7 @@ function renderQueue(){
         ${j.seen ? `<span><b>Added ${rel(j.seen)}</b></span>` : ''}
       </div>
       <div class="badges">
+        ${closesBadge(j)}
         ${j.score ? `<span class="badge ${j.score >= 60 ? 'b-applied' : 'b-src'} mono">Match ${j.score}</span>` : ''}
         ${j.lmiaC === 'yes' ? '<span class="badge b-lmiac">LMIA ✓</span>' : (j.lmia === 'yes' ? '<span class="badge b-lmia">LMIA flag</span>' : '')}
         ${j.intl === 'open' ? '<span class="badge b-applied">Intl OK</span>' : (j.intl === 'domestic' ? '<span class="badge b-skip">Domestic only</span>' : '')}
@@ -624,6 +633,7 @@ function openSheet(j){
       ${j.noc ? `<dt>NOC</dt><dd class="mono">${esc(j.noc)}</dd>` : ''}
       ${j.salary ? `<dt>Salary</dt><dd class="mono">${esc(j.salary)}</dd>` : ''}
       ${j.posted ? `<dt>Posted</dt><dd>${esc(j.posted)}</dd>` : ''}
+      ${j.until ? `<dt>Apply by</dt><dd><b>${esc(j.until)}</b></dd>` : ''}
       ${j.seen ? `<dt>First seen</dt><dd>${esc(j.seen)}</dd>` : ''}
       <dt>Source</dt><dd>${esc(j.source || 'jobbank')}</dd>
     </dl>
@@ -707,27 +717,47 @@ $('#sheet').addEventListener('click', async e => {
 });
 
 /* ---------- pipeline ---------- */
+const appKey = a => (a.url || '') + '|' + (a.date || '');
 function renderPipeline(){
   renderPipeStats();
   const el = $('#appsList');
-  el.innerHTML = apps.length ? apps.map(a => `
+  const shownApps = apps.filter(a => !hiddenApps.includes(appKey(a)));
+  el.innerHTML = shownApps.length ? shownApps.map(a => `
     <div class="card" style="cursor:default">
       <div class="row1"><span class="title">${esc(a.role)}</span>
-        ${a.grade ? `<span class="badge b-grade">${esc(a.grade)}</span>` : ''}</div>
+        ${a.grade ? `<span class="badge b-grade">${esc(a.grade)}</span>` : ''}
+        <button class="rmurl" data-apphide="${esc(appKey(a))}" aria-label="Hide" style="margin-left:auto">✕</button></div>
       <div class="emp">${esc(a.company)}</div>
       <div class="meta"><span>${esc(a.date)}</span>${a.sponsor ? `<span>${esc(a.sponsor)}</span>` : ''}</div>
       <div class="badges">${a.applied === 'yes' ? '<span class="badge b-applied">Submitted</span>' : '<span class="badge b-tailor">Draft</span>'}</div>
     </div>`).join('') : '<p class="empty">No applications tracked yet.</p>';
 
   const acted = Object.values(actions).sort((a,b) => (b.ts||'').localeCompare(a.ts||''));
-  $('#nPipe').textContent = apps.length + acted.length;
+  $('#nPipe').textContent = apps.filter(a => !hiddenApps.includes(appKey(a))).length + acted.length;
   $('#actedList').innerHTML = acted.length ? acted.map(a => `
     <div class="card" style="cursor:default">
-      <div class="row1"><span class="title">${esc(a.title)}</span></div>
+      <div class="row1"><span class="title">${esc(a.title)}</span>
+        <button class="rmurl" data-actdel="${esc(a.job_id)}" aria-label="Remove" style="margin-left:auto">✕</button></div>
       <div class="emp">${esc(a.employer)}</div>
       <div class="badges">${badgeFor(a.action)}<span class="badge b-src mono">${esc((a.ts||'').slice(0,10))}</span></div>
     </div>`).join('') : '<p class="empty">Nothing yet — act on queue items and they show here.</p>';
 }
+$('#panel-pipeline').addEventListener('click', async e => {
+  const hide = e.target.closest('button[data-apphide]');
+  const adel = e.target.closest('button[data-actdel]');
+  if (!hide && !adel) return;
+  const b = hide || adel; b.disabled = true;
+  try {
+    if (hide){
+      hiddenApps.push(hide.dataset.apphide);
+      await writeJSON('hidden-apps.json', { keys: hiddenApps }, 'pipeline: hide application row');
+    } else {
+      delete actions[adel.dataset.actdel];
+      await writeJSON('actions.json', actions, 'pipeline: remove acted mark');
+    }
+    toast('Removed'); renderPipeline(); renderQueue();
+  } catch(err){ b.disabled = false; toast(saveErrMsg(err)); }
+});
 
 /* ---------- inbox ---------- */
 $('#sendUrls').addEventListener('click', async () => {
@@ -798,6 +828,7 @@ function renderFiles(){
         <div class="fn">${f.added ? 'Added ' + esc(f.added) + ' · ' : ''}${esc(f.name)}${f.size ? ' · ' + Math.round(f.size/1024) + ' KB' : ''}</div></div>
       ${canShareFiles ? `<button data-fi="${i}" data-act="share">Share</button>` : ''}
       <button data-fi="${i}" data-act="save">Save</button>
+      <button class="rmurl" data-fi="${i}" data-act="del" aria-label="Delete file">✕</button>
     </div>`;
   }).join('') : '<p class="empty">No documents yet. Tailored CVs and cover letters land here after a sync.</p>';
 }
@@ -811,6 +842,22 @@ $('#filesList').addEventListener('click', async e => {
   const f = fileIndex[+b.dataset.fi];
   const act = b.dataset.act;
   const label = b.textContent;
+  if (act === 'del'){
+    if (!confirm('Delete "' + f.label + '" for good? It is removed from the repo and every device.')) return;
+    b.disabled = true;
+    try {
+      const sha = await fetchSha('files/' + f.name);
+      const r = await gh('/contents/files/' + encodeURIComponent(f.name), {
+        method: 'DELETE',
+        body: JSON.stringify({ message: 'files: delete ' + f.name, sha }),
+      });
+      if (!r.ok){ const err = new Error('HTTP ' + r.status); err.status = r.status; throw err; }
+      fileIndex = fileIndex.filter(x => x !== f);
+      await writeJSON('files/index.json', { files: fileIndex }, 'files: update index after delete');
+      toast('Deleted'); renderFiles();
+    } catch(err){ b.disabled = false; toast(saveErrMsg(err)); }
+    return;
+  }
   b.disabled = true; b.textContent = '…';
   try {
     const blob = await fetchFileBlob(f);
@@ -918,13 +965,14 @@ function populateFilterOptions(){
 
 /* ---------- load ---------- */
 async function loadAll(){
-  const [qd, ad, act, inb, md, fi, pf, rm] = await Promise.all([
+  const [qd, ad, act, inb, md, fi, pf, rm, ha] = await Promise.all([
     readJSON('queue.json'), readJSON('apps.json'), readJSON('actions.json'),
     readJSON('inbox.json'), readJSON('meta.json'), readJSON('files/index.json'),
-    readJSON('profiles.json'), readJSON('removed.json'),
+    readJSON('profiles.json'), readJSON('removed.json'), readJSON('hidden-apps.json'),
   ]);
   jobs = qd && qd.jobs || [];
   apps = ad && ad.rows || [];
+  hiddenApps = ha && ha.keys || [];
   actions = act || {};
   inbox = inb && inb.items || [];
   meta = md;
