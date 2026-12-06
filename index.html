@@ -307,6 +307,8 @@ h3.sec.tier-2{color:var(--ink3)}
     <div class="stats" id="pipeStats"></div>
     <h3 class="sec">Applications sent</h3>
     <div id="appsList"></div>
+    <h3 class="sec">Reserve bench — 2nd wave</h3>
+    <div id="reserveList"></div>
     <h3 class="sec">Acted on from this phone</h3>
     <div id="actedList"></div>
   </section>
@@ -483,6 +485,7 @@ function badgeFor(st){
     shortlist:'<span class="badge b-short">Shortlist</span>',
     tailor:'<span class="badge b-tailor">Tailor requested</span>',
     research:'<span class="badge b-short">Research requested</span>',
+    reserve:'<span class="badge b-short">Reserved · 2nd wave</span>',
     skipped:'<span class="badge b-skip">Skipped</span>' }[st] || '';
 }
 function filteredJobs(){
@@ -717,6 +720,7 @@ function openSheet(j){
       <a class="abtn a-open" href="${esc(j.url)}" target="_blank" rel="noopener">Open posting ↗</a>
       <button class="abtn a-applied" data-act="applied">✓ I applied</button>
       <button class="abtn a-short" data-act="shortlist">☆ Shortlist</button>
+      <button class="abtn a-short" data-act="reserve">🕐 Reserve — 2nd wave</button>
       <button class="abtn a-skip" data-act="skipped">Skip</button>
       ${actions[j.id] ? '<button class="abtn a-undo" data-act="undo">Undo my mark</button>' : ''}
       <button class="abtn a-undo" data-act="remove">Remove from queue</button>
@@ -832,7 +836,7 @@ $('#sheet').addEventListener('click', async e => {
       profile: (j.profiles || [])[0] || '' };
     await writeJSON('actions.json', actions,
       (act === 'undo' ? 'undo mark: ' : act + ': ') + j.employer + ' — ' + j.title);
-    toast({applied:'Marked applied',shortlist:'Shortlisted',tailor:'Tailor requested — ready next sync',research:'Research pack requested — ready next sync',skipped:'Skipped',undo:'Mark removed'}[act] || 'Saved');
+    toast({applied:'Marked applied',shortlist:'Shortlisted',reserve:'On the reserve bench — fires if no reply in ~2 weeks',tailor:'Tailor requested — ready next sync',research:'Research pack requested — ready next sync',skipped:'Skipped',undo:'Mark removed'}[act] || 'Saved');
     closeSheet(); renderQueue(); renderPipeline();
   } catch(err){
     b.disabled = false;
@@ -856,7 +860,37 @@ function renderPipeline(){
       <div class="badges">${a.applied === 'yes' ? '<span class="badge b-applied">Submitted</span>' : '<span class="badge b-tailor">Draft</span>'}</div>
     </div>`).join('') : '<p class="empty">No applications tracked yet.</p>';
 
-  const acted = Object.values(actions).sort((a,b) => (b.ts||'').localeCompare(a.ts||''));
+  // Reserve bench: 2nd-wave targets ranked by match score, with a fire-ready
+  // timer keyed to the newest application at the same company.
+  const WAIT_DAYS = 14;
+  const lastAppliedAt = {};
+  for (const a of Object.values(actions)) if (a.action === 'applied')
+    lastAppliedAt[a.employer] = Math.max(lastAppliedAt[a.employer] || 0, Date.parse(a.ts) || 0);
+  for (const ap of apps) if (ap.applied === 'yes' && ap.company)
+    lastAppliedAt[ap.company] = Math.max(lastAppliedAt[ap.company] || 0, Date.parse(ap.date) || 0);
+  const reserves = Object.values(actions).filter(a => a.action === 'reserve')
+    .map(a => ({ ...a, _score: (jobs.find(j => j.id === a.job_id) || {}).score || 0 }))
+    .sort((a, b) => b._score - a._score);
+  $('#reserveList').innerHTML = reserves.length ? reserves.map(a => {
+    const applied = lastAppliedAt[a.employer];
+    let timer;
+    if (!applied) timer = '<span class="badge b-applied">No 1st-wave application here — free to apply now</span>';
+    else {
+      const days = Math.floor((Date.now() - applied) / 86400000);
+      timer = days >= WAIT_DAYS
+        ? `<span class="badge b-lmiac">⏰ Ready — no reply in ${days}d</span>`
+        : `<span class="badge b-src">Fires in ${WAIT_DAYS - days}d if no reply</span>`;
+    }
+    return `<div class="card" data-id="${esc(a.job_id)}" role="button" tabindex="0">
+      ${avatarHtml(a.employer)}
+      <div class="cbody">
+      <div class="row1"><span class="title">${esc(a.title)}</span>
+        <span class="badge b-src mono" style="margin-left:auto">Match ${a._score}</span></div>
+      <div class="emp"><b>${esc(a.employer)}</b></div>
+      <div class="badges">${timer}</div>
+      </div></div>`;
+  }).join('') : '<p class="empty">Empty. In a multi-role company, reserve the 3rd-best role here; it fires if the first two go quiet for ~2 weeks.</p>';
+  const acted = Object.values(actions).filter(a => a.action !== 'reserve').sort((a,b) => (b.ts||'').localeCompare(a.ts||''));
   $('#nPipe').textContent = apps.filter(a => !hiddenApps.includes(appKey(a))).length + acted.length;
   $('#actedList').innerHTML = acted.length ? acted.map(a => `
     <div class="card" style="cursor:default">
@@ -867,6 +901,12 @@ function renderPipeline(){
     </div>`).join('') : '<p class="empty">Nothing yet — act on queue items and they show here.</p>';
 }
 $('#panel-pipeline').addEventListener('click', async e => {
+  const rc = e.target.closest('#reserveList .card[data-id]');
+  if (rc){
+    const j = jobs.find(x => x.id === rc.dataset.id);
+    if (j) openSheet(j); else toast('This posting has left the queue — it may have closed');
+    return;
+  }
   const hide = e.target.closest('button[data-apphide]');
   const adel = e.target.closest('button[data-actdel]');
   if (!hide && !adel) return;
@@ -1181,7 +1221,7 @@ $('#filesList').addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-07.3';
+const APP_BUILD = '2026-12-07.4';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
