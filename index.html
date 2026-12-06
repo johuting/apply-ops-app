@@ -202,6 +202,11 @@ select.chip{padding:6px 8px}
 .file-card .fl{font-weight:600;font-size:14px}
 .file-card .fn{color:var(--ink3);font-size:11px;font-family:'IBM Plex Mono',monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .file-card{box-shadow:var(--elev1)}
+.docxprev{font-size:13.5px;line-height:1.5;max-height:62vh;overflow-y:auto;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.docxprev h1{font-size:16px;border-bottom:1px solid var(--line2);padding-bottom:3px;margin:14px 0 6px}
+.docxprev h2{font-size:14px;margin:10px 0 2px}
+.docxprev p{margin:4px 0}
+.docxprev ul{margin:4px 0;padding-left:20px}
 .file-card button{background:var(--ink);color:var(--paper);border:0;border-radius:9px;padding:9px 14px;
   font:700 13px 'Public Sans',sans-serif;cursor:pointer;flex-shrink:0}
 .file-card button[data-act="share"]{background:var(--accent);color:var(--accent-ink)}
@@ -826,11 +831,23 @@ function renderFiles(){
     return `<div class="file-card">
       <div class="fi"><div class="fl">${esc(f.label)}</div>
         <div class="fn">${f.added ? 'Added ' + esc(f.added) + ' · ' : ''}${esc(f.name)}${f.size ? ' · ' + Math.round(f.size/1024) + ' KB' : ''}</div></div>
+      <button data-fi="${i}" data-act="preview" style="background:var(--card);color:var(--ink);border:1px solid var(--line2)">Preview</button>
       ${canShareFiles ? `<button data-fi="${i}" data-act="share">Share</button>` : ''}
       <button data-fi="${i}" data-act="save">Save</button>
       <button class="rmurl" data-fi="${i}" data-act="del" aria-label="Delete file">✕</button>
     </div>`;
   }).join('') : '<p class="empty">No documents yet. Tailored CVs and cover letters land here after a sync.</p>';
+}
+let mammothP = null;
+function loadMammoth(){
+  if (window.mammoth) return Promise.resolve();
+  if (!mammothP) mammothP = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js';
+    s.onload = res; s.onerror = () => { mammothP = null; rej(new Error('cdn')); };
+    document.head.appendChild(s);
+  });
+  return mammothP;
 }
 async function fetchFileBlob(f){
   const r = await gh('/contents/files/' + encodeURIComponent(f.name), { headers: { 'Accept': 'application/vnd.github.raw+json' } });
@@ -856,6 +873,22 @@ $('#filesList').addEventListener('click', async e => {
       await writeJSON('files/index.json', { files: fileIndex }, 'files: update index after delete');
       toast('Deleted'); renderFiles();
     } catch(err){ b.disabled = false; toast(saveErrMsg(err)); }
+    return;
+  }
+  if (act === 'preview'){
+    b.disabled = true; b.textContent = '…';
+    try {
+      await loadMammoth();
+      const blob = await fetchFileBlob(f);
+      const result = await window.mammoth.convertToHtml({ arrayBuffer: await blob.arrayBuffer() });
+      sheetJob = null;
+      $('#sheetBody').innerHTML = '<h2 style="margin-bottom:2px">' + esc(f.label) + '</h2>' +
+        '<div class="sub">' + esc(f.name) + '</div>' +
+        '<div class="docxprev">' + result.value + '</div>';
+      $('#backdrop').classList.add('show');
+      $('#sheet').classList.add('show');
+    } catch(err){ toast('Could not render preview — use Save'); }
+    b.disabled = false; b.textContent = 'Preview';
     return;
   }
   b.disabled = true; b.textContent = '…';
