@@ -277,6 +277,7 @@ h3.sec.tier-2{color:var(--ink3)}
       <button class="chip" data-preset="ready" aria-pressed="false">🎯 Sponsorship-ready</button>
       <button class="chip" data-preset="startups" aria-pressed="false">🚀 Startups</button>
       <button class="chip" data-preset="fresh" aria-pressed="false">🆕 New this week</button>
+      <button class="chip" data-preset="closing" aria-pressed="false">⏳ Closing soon</button>
     </div>
     <div class="filters">
       <input type="search" id="q" placeholder="Search title, employer, city…" aria-label="Search jobs">
@@ -426,7 +427,7 @@ let jobs = [], apps = [], actions = {}, inbox = [], meta = null, hiddenApps = []
 const LEAD_RE = /\b(manager|director|vp|vice president|head of|principal|chief|staff)\b/i;
 function starsFor(emp, pool){
   const p = picks[emp];
-  if (p && p.ids && p.ids.length) return new Set(p.ids);
+  if (p && p.ids) return new Set(p.ids); // empty list = Claude says skip all here
   const ic = pool.filter(x => !LEAD_RE.test(x.title || ''));
   const basis = (ic.length ? ic : pool).slice().sort((a, b) => (b.score || 0) - (a.score || 0));
   return new Set(basis.slice(0, 2).map(x => x.id));
@@ -517,8 +518,15 @@ function filteredJobs(){
     const st = jobStatus(j);
     if (hideSkip && (st === 'skipped' || st === 'applied')) return false;
     if (q && !(`${j.title} ${j.employer} ${j.location}`.toLowerCase().includes(q))) return false;
+    if (closingSoon){
+      if (!j.until) return false;
+      const d = (Date.parse(j.until) - Date.now()) / 86400000;
+      if (d > 10 || d < -1) return false;
+    }
     return true;
-  }).sort($('#fSort').value === 'new'
+  }).sort(closingSoon
+    ? (a, b) => (a.until || '').localeCompare(b.until || '')
+    : $('#fSort').value === 'new'
     ? (a, b) => (b.seen || '').localeCompare(a.seen || '')
     : (a, b) => (b.score || 0) - (a.score || 0) || (b.seen || '').localeCompare(a.seen || ''));
 }
@@ -589,6 +597,7 @@ function renderQueue(){
         ${j.salary ? `<span class="mono">${esc(j.salary)}</span>` : ''}
         ${j.posted ? `<span>${/^posted/i.test(j.posted) ? esc(j.posted) : 'Posted ' + esc(j.posted)}</span>` : ''}
         ${j.seen ? `<span><b>Added ${rel(j.seen)}</b></span>` : ''}
+        ${j.copies > 1 ? `<span>×${j.copies} postings</span>` : ''}
       </div>
       <div class="badges">
         ${pickBadge(j)}
@@ -604,11 +613,13 @@ function renderQueue(){
     </div>`;
   }).join('');
   $('#moreBtn').hidden = list.length <= shown;
-  $('#clearBtn').hidden = !list.length;
-  $('#clearBtn').textContent = `Remove all ${list.length} filtered jobs from queue…`;
+  // Only offer bulk removal when filters are narrowing the view — never for the whole queue.
+  $('#clearBtn').hidden = !list.length || !anyFilterActive();
+  $('#clearBtn').textContent = `Remove the ${list.length} jobs matching these filters…`;
 }
 function anyFilterActive(){
   return !!($('#q').value.trim() || $('#fProv').value || $('#fNoc').value || $('#fSrc').value || $('#fAge').value
+    || closingSoon
     || $('#fLmia').getAttribute('aria-pressed') === 'true' || $('#fIntl').getAttribute('aria-pressed') === 'true'
     || $('#fHideSkip').getAttribute('aria-pressed') !== 'true');
 }
@@ -621,6 +632,7 @@ function resetFilters(){
   $('#fLmia').setAttribute('aria-pressed', 'false'); $('#fIntl').setAttribute('aria-pressed', 'false');
   $('#fHideSkip').setAttribute('aria-pressed', 'true');
   $('#fSort').value = 'score';
+  closingSoon = false;
 }
 function clearPresetLook(){
   document.querySelectorAll('#presetRow .chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
@@ -629,10 +641,12 @@ $('#fReset').addEventListener('click', () => {
   resetFilters(); clearPresetLook();
   shown = 60; refreshFilterLook(); renderQueue();
 });
+let closingSoon = false;
 const PRESETS = {
   ready:    () => { $('#fLmia').setAttribute('aria-pressed','true'); $('#fIntl').setAttribute('aria-pressed','true'); },
   startups: () => { $('#fSrc').value = 'ats'; },
   fresh:    () => { $('#fAge').value = '7'; $('#fSort').value = 'new'; },
+  closing:  () => { closingSoon = true; },
 };
 $('#presetRow').addEventListener('click', e => {
   const b = e.target.closest('[data-preset]'); if (!b) return;
@@ -648,7 +662,7 @@ function renderQueueStats(){
   const tiles = [
     { v: scope.filter(j => j.seen === today).length, l: 'added today' },
     { v: scope.filter(j => (j.seen || '') >= week).length, l: 'added 7 days' },
-    { v: scope.filter(j => j.lmiaC === 'yes').length, l: 'LMIA confirmed' },
+    { v: scope.filter(j => j.until && (Date.parse(j.until) - Date.now()) / 86400000 <= 7 && (Date.parse(j.until) - Date.now()) > -86400000).length, l: 'closing ≤7 days' },
     { v: scope.length, l: selProfile ? 'in this profile' : 'total in queue' },
   ];
   $('#queueStats').innerHTML = tiles.map(t => `<div class="stat"><div class="v">${t.v}</div><div class="l">${t.l}</div></div>`).join('');
@@ -1012,10 +1026,16 @@ function renderFiles(){
       ${f.name.endsWith('.docx') ? `<button data-fi="${i}" data-act="edit" style="background:var(--card);color:var(--ink);border:1px solid var(--line2)">Edit</button>` : ''}
       ${canShareFiles ? `<button data-fi="${i}" data-act="share">Share</button>` : ''}
       <button data-fi="${i}" data-act="save">Save</button>
+      ${f.job_id ? `<button class="rmurl" data-viewjob="${esc(f.job_id)}" style="color:var(--info)">View job</button>` : ''}
       <button class="rmurl" data-fi="${i}" data-act="del" aria-label="Delete file">✕</button>
     </div>`;
   }).join('') : '<p class="empty">No documents yet. Tailored CVs and cover letters land here after a sync.</p>';
 }
+document.addEventListener('click', e => {
+  const v = e.target.closest('button[data-viewjob]'); if (!v) return;
+  const j = jobs.find(x => x.id === v.dataset.viewjob);
+  if (j) openSheet(j); else toast('That posting has left the queue — it likely closed');
+});
 /* ---------- in-browser DOCX compiler (same house template as the Mac builder) ---------- */
 let docxP = null;
 function loadDocxLib(){
@@ -1225,9 +1245,13 @@ document.addEventListener('click', async e => {
         await navigator.share({ files: [file], title: f.name });
       } else { throw new Error('share unsupported'); }
     } else {
+      let nm = prompt('Save as (edit if the site needs a different name):', f.name);
+      if (nm === null){ b.disabled = false; b.textContent = label; return; }
+      if (!nm.trim()) nm = f.name;
+      if (!/\.docx$/i.test(nm)) nm += '.docx';
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = f.name;
+      a.download = nm;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     }
@@ -1239,7 +1263,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-07.5';
+const APP_BUILD = '2026-12-07.6';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
