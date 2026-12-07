@@ -74,11 +74,12 @@ header.top{
 .brand h1 .dot{color:var(--accent)}
 .brand .sync{margin-left:auto;font-size:11px;color:var(--ink3);font-family:'IBM Plex Mono',monospace}
 .iconbtn{appearance:none;border:0;background:none;color:var(--ink2);cursor:pointer;font-size:16px;padding:4px}
-nav.tabs{display:flex;gap:2px;max-width:640px;margin:0 auto;padding:0 8px}
+nav.tabs{display:flex;gap:0;max-width:640px;margin:0 auto;padding:0 6px;overflow-x:auto;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
 nav.tabs button{
   appearance:none;border:0;background:none;color:var(--ink2);
-  font:600 13px 'Public Sans',sans-serif;letter-spacing:.02em;
-  padding:10px 12px;border-bottom:2px solid transparent;cursor:pointer;
+  font:600 13px 'Public Sans',sans-serif;letter-spacing:.01em;white-space:nowrap;flex-shrink:0;
+  padding:10px 9px;border-bottom:2px solid transparent;cursor:pointer;
 }
 nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
 nav.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
@@ -234,6 +235,35 @@ h3.sec.tier-2{color:var(--ink3)}
 #setup h1{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:28px;letter-spacing:-.02em;margin:0 0 4px}
 #setup h1 .dot{color:var(--accent)}
 #setup p.lead{color:var(--ink2);font-size:14px;margin:0 0 20px}
+/* pipeline + reserve */
+.stats.s5{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.stats.s5 .stat{padding:8px 7px}
+.stats.s5 .stat .v{font-size:18px}
+.chip .n{font-family:'IBM Plex Mono',monospace;font-size:10.5px;opacity:.75;margin-left:4px}
+.card .row1 .badge{flex-shrink:0}
+.card.compact{padding:9px 12px}
+.card.compact .avatar{width:30px;height:30px;border-radius:8px}
+.card.compact .avatar img{width:20px;height:20px}
+.card.compact .avletter{font-size:13px}
+.b-offer{background:var(--ok);color:var(--paper)}
+.waitbar{height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.waitbar>span{display:block;height:100%;background:var(--info);border-radius:3px}
+.waitbar.ready>span{background:var(--warn)}
+.sent{font-size:12px;color:var(--ink3)}
+.sent b{color:var(--ink2);font-weight:600}
+details.fold{margin:20px 0 8px}
+details.fold>summary{cursor:pointer;font:700 15px 'Bricolage Grotesque',sans-serif;color:var(--ink2);padding:4px 0 8px}
+details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.tl{list-style:none;margin:4px 0 0 5px;padding:0 0 0 14px;border-left:2px solid var(--line2)}
+.tl li{position:relative;font-size:13px;margin:0 0 9px;color:var(--ink2);overflow-wrap:anywhere}
+.tl li::before{content:'';position:absolute;left:-20px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--line2)}
+.tl li.hit{color:var(--ink);font-weight:600}
+.tl li.hit::before{border-color:var(--accent);background:var(--accent)}
+.tl .d{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink3);display:block;font-weight:400}
+.actions.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.actions.three .abtn{padding:11px 6px;font-size:13px}
+.abtn[aria-pressed="true"]{box-shadow:inset 0 0 0 2px currentColor}
+.sheet h2:focus:not(:focus-visible){outline:none}
 @media (prefers-reduced-motion: reduce){ .sheet,.backdrop,.toast{transition:none} }
 </style>
 </head>
@@ -264,6 +294,7 @@ h3.sec.tier-2{color:var(--ink3)}
   <nav class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-tab="queue">Queue<span class="n" id="nQueue"></span></button>
     <button role="tab" aria-selected="false" data-tab="pipeline">Pipeline<span class="n" id="nPipe"></span></button>
+    <button role="tab" aria-selected="false" data-tab="reserve">Reserve<span class="n" id="nReserve"></span></button>
     <button role="tab" aria-selected="false" data-tab="inbox">Add Job<span class="n" id="nInbox"></span></button>
     <button role="tab" aria-selected="false" data-tab="files">Files</button>
   </nav>
@@ -305,13 +336,27 @@ h3.sec.tier-2{color:var(--ink3)}
   </section>
 
   <section class="panel" id="panel-pipeline">
-    <div class="stats" id="pipeStats"></div>
-    <h3 class="sec">Applications sent</h3>
+    <div class="stats s5" id="pipeStats"></div>
+    <div class="filters" id="pipeFilters" style="padding-bottom:4px">
+      <input type="search" id="pipeQ" placeholder="Search company or role…" aria-label="Search applications">
+      <button class="chip" data-pf="all" aria-pressed="true">All<span class="n"></span></button>
+      <button class="chip" data-pf="awaiting" aria-pressed="false">Awaiting<span class="n"></span></button>
+      <button class="chip" data-pf="followup" aria-pressed="false">Follow-up due<span class="n"></span></button>
+      <button class="chip" data-pf="replied" aria-pressed="false">Replied<span class="n"></span></button>
+      <button class="chip" data-pf="closed" aria-pressed="false">Closed<span class="n"></span></button>
+    </div>
+    <h3 class="sec">Applications</h3>
     <div id="appsList"></div>
-    <h3 class="sec">Reserve bench — 2nd wave</h3>
-    <div id="reserveList"></div>
-    <h3 class="sec">Acted on from this phone</h3>
-    <div id="actedList"></div>
+    <h3 class="sec">Next up</h3>
+    <p class="hint" style="margin:-4px 0 8px">Shortlisted, being tailored or researched. Still to apply.</p>
+    <div id="nextList"></div>
+    <details class="fold" id="skipBox"><summary>Skipped (<span id="nSkip">0</span>)</summary><div id="skipList"></div></details>
+  </section>
+
+  <section class="panel" id="panel-reserve">
+    <p class="note">Max two applications per company in the first wave. A reserve fires only if the first wave gets no reply in 14 days.</p>
+    <div class="stats" id="resStats"></div>
+    <div id="reserveList" style="margin-top:12px"></div>
   </section>
 
   <section class="panel" id="panel-inbox">
@@ -458,6 +503,7 @@ document.querySelectorAll('nav.tabs button').forEach(b => {
     document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
     $('#panel-' + b.dataset.tab).classList.add('active');
     try { localStorage.setItem('ao-tab', b.dataset.tab); } catch(e){}
+    try { history.replaceState(null, '', '#' + b.dataset.tab); } catch(e){}
   });
 });
 
@@ -667,24 +713,6 @@ function renderQueueStats(){
   ];
   $('#queueStats').innerHTML = tiles.map(t => `<div class="stat"><div class="v">${t.v}</div><div class="l">${t.l}</div></div>`).join('');
 }
-function renderPipeStats(){
-  const acted = Object.values(actions);
-  const submittedApps = apps.filter(a => a.applied === 'yes');
-  const drafts = apps.filter(a => a.applied !== 'yes');
-  const appliedActs = acted.filter(a => a.action === 'applied');
-  const cutoff = d => new Date(Date.now() - d * 86400000).toISOString();
-  const appliedWithin = d => new Set([
-    ...appliedActs.filter(a => (a.ts || '') >= cutoff(d)).map(a => a.url),
-    ...submittedApps.filter(a => (a.date || '') >= cutoff(d).slice(0,10)).map(a => a.url),
-  ]).size;
-  const tiles = [
-    { v: appliedWithin(1), l: 'applied 24 h' },
-    { v: appliedWithin(7), l: 'applied 7 days' },
-    { v: new Set([...submittedApps.map(a => a.url), ...appliedActs.map(a => a.url)]).size, l: 'submitted total' },
-    { v: drafts.length + acted.filter(a => a.action === 'tailor').length, l: 'drafts + queued' },
-  ];
-  $('#pipeStats').innerHTML = tiles.map(t => `<div class="stat"><div class="v">${t.v}</div><div class="l">${t.l}</div></div>`).join('');
-}
 $('#moreBtn').addEventListener('click', () => { shown += 60; renderQueue(); });
 ['input','change'].forEach(ev => {
   ['#q','#fProv','#fNoc','#fSrc','#fAge','#fSort'].forEach(sel =>
@@ -717,8 +745,11 @@ $('#clearBtn').addEventListener('click', async () => {
 
 /* ---------- bottom sheet ---------- */
 let sheetJob = null;
+let sheetApp = null;          // normalized URL of the application shown in the sheet
+let sheetReturnFocus = null;  // element to refocus when the sheet closes
 function openSheet(j){
-  sheetJob = j;
+  sheetJob = j; sheetApp = null;
+  $('#sheet').setAttribute('aria-label', 'Job details');
   const st = jobStatus(j);
   $('#sheetBody').innerHTML = `
     <div style="display:flex;gap:10px;align-items:center;margin-bottom:4px">${avatarHtml(j.employer)}
@@ -806,11 +837,17 @@ async function loadJD(j){
   } catch(err){ box.innerHTML = ''; }
 }
 function closeSheet(){
-  sheetJob = null;
+  const wasOpen = $('#sheet').classList.contains('show');
+  sheetJob = null; sheetApp = null;
   $('#backdrop').classList.remove('show');
   $('#sheet').classList.remove('show');
+  if (wasOpen && sheetReturnFocus && document.contains(sheetReturnFocus)) sheetReturnFocus.focus({ preventScroll: true });
+  sheetReturnFocus = null;
 }
 $('#backdrop').addEventListener('click', closeSheet);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#sheet').classList.contains('show')) closeSheet();
+});
 $('#queueList').addEventListener('click', e => {
   const c = e.target.closest('.card'); if (!c) return;
   const j = jobs.find(x => x.id === c.dataset.id); if (j) openSheet(j);
@@ -851,7 +888,13 @@ $('#sheet').addEventListener('click', async e => {
     return;
   }
   const sib = e.target.closest('#sheetBody .card[data-id]');
-  if (sib){ const nj = jobs.find(x => x.id === sib.dataset.id); if (nj) openSheet(nj); return; }
+  if (sib){
+    const nj = jobs.find(x => x.id === sib.dataset.id);
+    if (nj) openSheet(nj);
+    else if (actions[sib.dataset.id]) openActionSheet(actions[sib.dataset.id]);
+    else toast('This posting has left the queue — it may have closed');
+    return;
+  }
   const b = e.target.closest('button[data-act]');
   if (!b || b.dataset.fi !== undefined || !sheetJob) return; // data-fi buttons are file actions, not job marks
   const act = b.dataset.act, j = sheetJob;
@@ -879,83 +922,441 @@ $('#sheet').addEventListener('click', async e => {
 });
 
 /* ---------- pipeline ---------- */
-const appKey = a => (a.url || '') + '|' + (a.date || '');
-function renderPipeline(){
-  renderPipeStats();
-  const el = $('#appsList');
-  const shownApps = apps.filter(a => !hiddenApps.includes(appKey(a)));
-  el.innerHTML = shownApps.length ? shownApps.map(a => `
-    <div class="card" style="cursor:default">
-      <div class="row1"><span class="title">${esc(a.role)}</span>
-        ${a.grade ? `<span class="badge b-grade">${esc(a.grade)}</span>` : ''}
-        <button class="rmurl" data-apphide="${esc(appKey(a))}" aria-label="Hide" style="margin-left:auto">✕</button></div>
-      <div class="emp">${esc(a.company)}</div>
-      <div class="meta"><span>${esc(a.date)}</span>${a.sponsor ? `<span>${esc(a.sponsor)}</span>` : ''}</div>
-      <div class="badges">${a.applied === 'yes' ? '<span class="badge b-applied">Submitted</span>' : '<span class="badge b-tailor">Draft</span>'}</div>
-    </div>`).join('') : '<p class="empty">No applications tracked yet.</p>';
-
-  // Reserve bench: 2nd-wave targets ranked by match score, with a fire-ready
-  // timer keyed to the newest application at the same company.
-  const WAIT_DAYS = 14;
-  const lastAppliedAt = {};
-  for (const a of Object.values(actions)) if (a.action === 'applied')
-    lastAppliedAt[a.employer] = Math.max(lastAppliedAt[a.employer] || 0, Date.parse(a.ts) || 0);
-  for (const ap of apps) if (ap.applied === 'yes' && ap.company)
-    lastAppliedAt[ap.company] = Math.max(lastAppliedAt[ap.company] || 0, Date.parse(ap.date) || 0);
-  const reserves = Object.values(actions).filter(a => a.action === 'reserve')
-    .map(a => ({ ...a, _score: (jobs.find(j => j.id === a.job_id) || {}).score || 0 }))
-    .sort((a, b) => b._score - a._score);
-  $('#reserveList').innerHTML = reserves.length ? reserves.map(a => {
-    const applied = lastAppliedAt[a.employer];
-    let timer;
-    if (!applied) timer = '<span class="badge b-applied">No 1st-wave application here — free to apply now</span>';
-    else {
-      const days = Math.floor((Date.now() - applied) / 86400000);
-      timer = days >= WAIT_DAYS
-        ? `<span class="badge b-lmiac">⏰ Ready — no reply in ${days}d</span>`
-        : `<span class="badge b-src">Fires in ${WAIT_DAYS - days}d if no reply</span>`;
+// One application = one normalized posting URL. applications.csv rows (apps)
+// and phone "I applied" marks (actions) merge on that key; the csv row wins.
+let appStatus = {};       // app-status.json: { normalizedUrl: { status, ts, note } }
+let pipeFilter = 'all';
+const WAIT_DAYS = 14;     // reserve bench: wait this long for a first-wave reply
+const appKey = a => (a.url || '') + '|' + (a.date || ''); // legacy hidden-apps.json key
+function normUrl(u){
+  const s = String(u || '').trim();
+  if (!s) return '';
+  try { const x = new URL(s); return (x.protocol + '//' + x.host + x.pathname).replace(/\/+$/, ''); }
+  catch(e){ return s.split(/[?#]/)[0].replace(/\/+$/, ''); }
+}
+const ckey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const shortLoc = s => String(s || '').split(';')[0].trim();
+function dayStart(t){ const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function calDays(t){ return Math.round((dayStart(Date.now()) - dayStart(t)) / 86400000); }
+function parseDay(s){ const t = Date.parse(String(s || '').slice(0, 10) + 'T00:00:00'); return Number.isNaN(t) ? 0 : t; }
+function fmtDay(t){
+  if (!t) return '';
+  const d = new Date(t), o = { day: 'numeric', month: 'short' };
+  if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+  return d.toLocaleDateString('en-GB', o);
+}
+const agoTxt = d => d <= 0 ? 'today' : d + 'd ago';
+function atsName(url){
+  try {
+    const h = new URL(url).hostname.replace(/^www\./, '');
+    if (/greenhouse\.io$/.test(h)) return 'Greenhouse';
+    if (/ashbyhq\.com$/.test(h)) return 'Ashby';
+    if (/lever\.co$/.test(h)) return 'Lever';
+    if (/myworkdayjobs\.com$|workday\.com$/.test(h)) return 'Workday';
+    if (/jobbank\.gc\.ca$/.test(h)) return 'Job Bank';
+    if (/linkedin\.com$/.test(h)) return 'LinkedIn';
+    if (/indeed\./.test(h)) return 'Indeed';
+    return h;
+  } catch(e){ return ''; }
+}
+function pipelineEntries(){
+  const hidden = new Set(hiddenApps);
+  for (const r of apps) if (hidden.has(appKey(r))) hidden.add(normUrl(r.url));
+  const map = new Map();
+  for (const r of apps){
+    const key = normUrl(r.url) || 'row:' + appKey(r);
+    if (hidden.has(key)) continue;
+    const prev = map.get(key);
+    if (prev && parseDay(prev.row.date) >= parseDay(r.date)) continue; // keep the newest row per posting
+    map.set(key, { key, row: r, act: null });
+  }
+  for (const a of Object.values(actions)){
+    if (a.action !== 'applied') continue;
+    const key = normUrl(a.url) || 'act:' + a.job_id;
+    if (hidden.has(key)) continue;
+    const e = map.get(key);
+    if (e) e.act = a; else map.set(key, { key, row: null, act: a });
+  }
+  return [...map.values()].map(e => {
+    const r = e.row || {}, a = e.act || {};
+    const at = a.ts ? (Date.parse(a.ts) || 0) : 0;
+    const job = (a.job_id && jobs.find(j => j.id === a.job_id)) || jobs.find(j => normUrl(j.url) === e.key) || null;
+    const t = parseDay(r.date) || (at ? dayStart(at) : 0);
+    return {
+      key: e.key, row: e.row, act: e.act, job,
+      url: r.url || a.url || (job && job.url) || '',
+      role: r.role || a.title || (job && job.title) || 'Untitled role',
+      company: r.company || a.employer || (job && job.employer) || 'Unknown company',
+      t, at: Math.max(t, at), days: t ? calDays(t) : 0,
+      grade: r.grade || '', archetype: r.archetype || '', sponsor: r.sponsor || '',
+      file: r.file || '', notes: r.notes || '',
+      location: a.location || (job && job.location) || '',
+      jobId: a.job_id || (job && job.id) || '',
+      applied: (e.row ? r.applied === 'yes' : false) || !!e.act,
+    };
+  }).sort((x, y) => (y.t - x.t) || (y.at - x.at));
+}
+const ST = {
+  awaiting:  ['Awaiting reply', 'b-src'],
+  followup:  ['Follow-up due', 'b-lmia'],
+  closed:    ['Closed (no reply)', 'b-skip'],
+  replied:   ['Replied', 'b-short'],
+  interview: ['Interview', 'b-applied'],
+  offer:     ['Offer', 'b-offer'],
+  rejected:  ['Rejected', 'b-skip'],
+  withdrawn: ['Withdrawn', 'b-skip'],
+  draft:     ['Draft, not sent', 'b-tailor'],
+};
+const HEARD = new Set(['replied', 'interview', 'offer', 'rejected']);
+const PF = {
+  all: () => true,
+  awaiting: c => c === 'awaiting',
+  followup: c => c === 'followup',
+  replied: c => HEARD.has(c),
+  closed: c => c === 'closed' || c === 'withdrawn' || c === 'rejected',
+};
+// Status: manual app-status.json entry > keywords the Gmail watcher appends to
+// the csv notes ("| 2026-12-10 INTERVIEW: …", last one wins) > age.
+function statusOf(e){
+  const m = appStatus[e.key];
+  if (m && m.status && m.status !== 'submitted' && ST[m.status]) return { code: m.status, src: 'manual', m };
+  if (!(m && m.status === 'submitted')){
+    const hits = [...(e.notes || '').matchAll(/\b(OFFER|REJECT(?:ION|ED)?|INTERVIEW(?:S|ING)?|REPL(?:Y|IED))\b/g)];
+    if (hits.length){
+      const w = hits[hits.length - 1][1];
+      const code = w.startsWith('OFFER') ? 'offer' : w.startsWith('REJECT') ? 'rejected' : w.startsWith('INTERVIEW') ? 'interview' : 'replied';
+      return { code, src: 'notes' };
     }
-    return `<div class="card" data-id="${esc(a.job_id)}" role="button" tabindex="0">
+  }
+  if (!e.applied) return { code: 'draft', src: 'age' };
+  return { code: e.days > 45 ? 'closed' : e.days >= 10 ? 'followup' : 'awaiting', src: 'age' };
+}
+const statusChip = s => `<span class="badge ${(ST[s.code] || ST.awaiting)[1]}">${(ST[s.code] || ST.awaiting)[0]}</span>`;
+function appCardHtml(x, compact){
+  const { e, s } = x;
+  return `<div class="card${compact ? ' compact' : ''}" data-app="${esc(e.key)}" role="button" tabindex="0">
+    ${avatarHtml(e.company)}
+    <div class="cbody">
+      <div class="row1"><span class="title">${esc(e.role)}</span>${e.grade ? `<span class="badge b-grade mono">${esc(e.grade)}</span>` : ''}</div>
+      ${compact ? '' : `<div class="emp"><b>${esc(e.company)}</b></div>`}
+      <div class="meta"><span>${e.applied ? 'Applied' : 'Drafted'} ${fmtDay(e.t)}</span><span class="mono">${agoTxt(e.days)}</span>${atsName(e.url) ? `<span>${esc(atsName(e.url))}</span>` : ''}</div>
+      <div class="badges">${statusChip(s)}</div>
+    </div></div>`;
+}
+function actCardHtml(a, compact){
+  const j = jobs.find(x => x.id === a.job_id);
+  const docs = fileIndex.filter(f => f.job_id === a.job_id).length;
+  const d = a.ts ? calDays(Date.parse(a.ts)) : null;
+  return `<div class="card${compact ? ' compact' : ''}" data-id="${esc(a.job_id)}" role="button" tabindex="0">
+    ${avatarHtml(a.employer)}
+    <div class="cbody">
+      <div class="row1"><span class="title">${esc(a.title)}</span>${j && j.score ? `<span class="badge ${j.score >= 60 ? 'b-applied' : 'b-src'} mono">Match ${j.score}</span>` : ''}</div>
+      ${compact ? '' : `<div class="emp"><b>${esc(a.employer)}</b>${a.location ? ' · ' + esc(shortLoc(a.location)) : ''}</div>`}
+      ${compact ? '' : `<div class="meta">${d !== null ? `<span>Marked ${agoTxt(d)}</span>` : ''}${docs ? `<span style="color:var(--ok);font-weight:600">${docs} doc${docs > 1 ? 's' : ''} ready</span>` : ''}${j ? '' : '<span>Left the queue</span>'}</div>`}
+      ${!compact && a.note ? `<div class="meta">${esc(a.note)}</div>` : ''}
+      <div class="badges">${badgeFor(a.action)}</div>
+    </div></div>`;
+}
+function renderPipeline(){
+  const all = pipelineEntries().map(e => ({ e, s: statusOf(e) }));
+  const sent = all.filter(x => x.e.applied);
+  const tiles = [
+    { v: sent.length, l: 'applied total' },
+    { v: sent.filter(x => x.e.days < 7).length, l: 'applied 7 days' },
+    { v: sent.filter(x => x.s.code === 'awaiting').length, l: 'awaiting reply' },
+    { v: sent.filter(x => x.s.code === 'followup').length, l: 'follow-up due' },
+    { v: sent.filter(x => HEARD.has(x.s.code)).length, l: 'replies / interviews' },
+  ];
+  $('#pipeStats').innerHTML = tiles.map(t => `<div class="stat"><div class="v">${t.v}</div><div class="l">${t.l}</div></div>`).join('');
+  document.querySelectorAll('#pipeFilters [data-pf]').forEach(c => {
+    c.setAttribute('aria-pressed', c.dataset.pf === pipeFilter);
+    const n = all.filter(x => PF[c.dataset.pf](x.s.code)).length;
+    c.querySelector('.n').textContent = n;
+  });
+  const q = ($('#pipeQ').value || '').trim().toLowerCase();
+  const list = all.filter(x => PF[pipeFilter](x.s.code) && (!q || `${x.e.company} ${x.e.role}`.toLowerCase().includes(q)));
+  $('#appsList').innerHTML = list.length ? list.map(x => appCardHtml(x)).join('')
+    : `<p class="empty">${all.length ? 'No applications match.' : 'No applications tracked yet. Mark a job “I applied” and it shows here.'}</p>`;
+  $('#nPipe').textContent = all.length || '';
+
+  const keys = new Set(all.map(x => x.e.key));
+  const acts = Object.values(actions).sort((a, b) => (b.ts || '').localeCompare(a.ts || ''));
+  const next = acts.filter(a => ['shortlist', 'tailor', 'research'].includes(a.action) && !keys.has(normUrl(a.url)));
+  $('#nextList').innerHTML = next.length ? next.map(a => actCardHtml(a)).join('')
+    : '<p class="empty" style="padding:20px">Nothing lined up. Shortlist a job in the queue to see it here.</p>';
+  const skipped = acts.filter(a => a.action === 'skipped');
+  $('#nSkip').textContent = skipped.length;
+  $('#skipBox').hidden = !skipped.length;
+  $('#skipList').innerHTML = skipped.map(a => actCardHtml(a, true)).join('');
+  renderReserve(all);
+}
+function reserveRows(all){
+  const byCo = {};
+  for (const x of all) if (x.e.applied) (byCo[ckey(x.e.company)] = byCo[ckey(x.e.company)] || []).push(x);
+  return Object.values(actions).filter(a => a.action === 'reserve').map(a => {
+    const j = jobs.find(x => x.id === a.job_id);
+    const sentHere = (byCo[ckey(a.employer)] || []).slice().sort((x, y) => y.e.at - x.e.at);
+    const last = sentHere.length ? Math.max(...sentHere.map(x => x.e.at)) : 0;
+    const days = last ? calDays(last) : null;
+    const left = days === null ? 0 : Math.max(0, WAIT_DAYS - days);
+    const replied = sentHere.some(x => HEARD.has(x.s.code));
+    const state = replied ? 'replied' : left === 0 ? 'ready' : 'waiting';
+    return { a, j, score: (j && j.score) || 0, sentHere, days, left, state,
+      fireAt: last ? dayStart(last) + WAIT_DAYS * 86400000 : 0 };
+  }).sort((x, y) => ((x.state === 'ready' ? 0 : 1) - (y.state === 'ready' ? 0 : 1)) || (x.left - y.left) || (y.score - x.score));
+}
+function renderReserve(all){
+  const rows = reserveRows(all);
+  $('#nReserve').textContent = rows.length || '';
+  const tiles = [
+    { v: rows.length, l: 'on bench' },
+    { v: rows.filter(r => r.state === 'ready').length, l: 'ready now' },
+    { v: rows.filter(r => r.state === 'waiting' && r.left <= 7).length, l: 'fires this week' },
+    { v: new Set(rows.map(r => ckey(r.a.employer))).size, l: 'companies' },
+  ];
+  $('#resStats').innerHTML = tiles.map(t => `<div class="stat"><div class="v">${t.v}</div><div class="l">${t.l}</div></div>`).join('');
+  $('#reserveList').innerHTML = rows.length ? rows.map(r => {
+    const { a } = r;
+    let timer;
+    if (r.state === 'replied') timer = '<div class="badges"><span class="badge b-short">Reply received — rethink before firing</span></div>';
+    else if (r.days === null) timer = '<div class="badges"><span class="badge b-applied">No first-wave application here, free to apply now</span></div>';
+    else {
+      const pct = Math.min(100, Math.round(r.days / WAIT_DAYS * 100));
+      timer = `<div class="waitbar${r.state === 'ready' ? ' ready' : ''}" role="progressbar" aria-label="Days waited for a reply" aria-valuemin="0" aria-valuemax="${WAIT_DAYS}" aria-valuenow="${Math.min(r.days, WAIT_DAYS)}"><span style="width:${pct}%"></span></div>
+        <div class="badges">${r.state === 'ready'
+          ? `<span class="badge b-lmiac">⏰ Ready — no reply in ${r.days}d</span>`
+          : `<span class="badge b-src">Fires in ${r.left}d · ${fmtDay(r.fireAt)}</span>`}</div>`;
+    }
+    return `<div class="card" data-res="${esc(a.job_id)}" role="button" tabindex="0">
       ${avatarHtml(a.employer)}
       <div class="cbody">
-      <div class="row1"><span class="title">${esc(a.title)}</span>
-        <span class="badge b-src mono" style="margin-left:auto">Match ${a._score}</span></div>
-      <div class="emp"><b>${esc(a.employer)}</b></div>
-      <div class="badges">${timer}</div>
+      <div class="row1"><span class="title">${esc(a.title)}</span>${r.score ? `<span class="badge ${r.score >= 60 ? 'b-applied' : 'b-src'} mono">Match ${r.score}</span>` : ''}</div>
+      <div class="emp"><b>${esc(a.employer)}</b>${r.j ? '' : ' · <span style="color:var(--warn)">left the queue</span>'}</div>
+      ${timer}
+      <div class="sent">${r.sentHere.length ? '<b>Sent:</b> ' + r.sentHere.map(x => esc(x.e.role) + ' · ' + fmtDay(x.e.t)).join(', ') : 'Nothing sent to this company yet'}</div>
       </div></div>`;
-  }).join('') : '<p class="empty">Empty. In a multi-role company, reserve the 3rd-best role here; it fires if the first two go quiet for ~2 weeks.</p>';
-  const acted = Object.values(actions).filter(a => a.action !== 'reserve').sort((a,b) => (b.ts||'').localeCompare(a.ts||''));
-  $('#nPipe').textContent = apps.filter(a => !hiddenApps.includes(appKey(a))).length + acted.length;
-  $('#actedList').innerHTML = acted.length ? acted.map(a => `
-    <div class="card" style="cursor:default">
-      <div class="row1"><span class="title">${esc(a.title)}</span>
-        <button class="rmurl" data-actdel="${esc(a.job_id)}" aria-label="Remove" style="margin-left:auto">✕</button></div>
-      <div class="emp">${esc(a.employer)}</div>
-      <div class="badges">${badgeFor(a.action)}<span class="badge b-src mono">${esc((a.ts||'').slice(0,10))}</span></div>
-    </div>`).join('') : '<p class="empty">Nothing yet — act on queue items and they show here.</p>';
+  }).join('') : '<p class="empty">Empty. In a multi-role company, reserve the 3rd-best role from its job sheet; it fires if the first two go quiet for 14 days.</p>';
 }
-$('#panel-pipeline').addEventListener('click', async e => {
-  const rc = e.target.closest('#reserveList .card[data-id]');
-  if (rc){
-    const j = jobs.find(x => x.id === rc.dataset.id);
-    if (j) openSheet(j); else toast('This posting has left the queue — it may have closed');
+
+/* application + saved-role detail sheets */
+function showSheet(label){
+  const sh = $('#sheet');
+  if (!sh.classList.contains('show')) sheetReturnFocus = document.activeElement;
+  sh.setAttribute('aria-label', label);
+  sh.scrollTop = 0;
+  $('#backdrop').classList.add('show');
+  sh.classList.add('show');
+  const h = $('#sheetBody h2');
+  if (h){ h.tabIndex = -1; h.focus({ preventScroll: true }); }
+}
+function roleKeyword(role){
+  const r = String(role || '');
+  const tail = r.split(/\s+[-–—]\s+|,\s+/)[1];
+  const GENERIC = /^(senior|sr\.?|staff|principal|lead|junior|jr\.?|software|engineer|engineering|developer|specialist|analyst|ii|iii|iv|i)$/i;
+  const words = (tail || r.split(/\s+[-–—]\s+|,\s+/)[0]).split(/\s+/).filter(w => w && !GENERIC.test(w));
+  return words.slice(0, 3).join(' ') || r;
+}
+function openAppSheet(key){
+  const all = pipelineEntries().map(e => ({ e, s: statusOf(e) }));
+  const x = all.find(y => y.e.key === key);
+  if (!x){ toast('That application is no longer in the pipeline'); closeSheet(); return; }
+  const { e, s } = x;
+  sheetJob = null; sheetApp = key;
+  const m = appStatus[key];
+  const ats = atsName(e.url);
+
+  // timeline: applied → phone mark → csv notes (" | " separated) → manual status
+  const tl = [{ d: fmtDay(e.t), txt: (e.applied ? 'Applied' : 'Drafted') + (ats ? ' via ' + ats : '') }];
+  if (e.act && e.act.ts) tl.push({ d: fmtDay(Date.parse(e.act.ts)), txt: 'Marked “I applied” on this phone' });
+  for (const n of (e.notes || '').split(/\s+\|\s+/).map(t => t.trim()).filter(Boolean)){
+    const dm = n.match(/^(\d{4}-\d{2}-\d{2})\s*:?\s*(.*)$/);
+    tl.push({ d: dm ? fmtDay(parseDay(dm[1])) : '', txt: dm ? dm[2] : n, hit: /\b(OFFER|REJECT|INTERVIEW|REPL)/.test(n) });
+  }
+  if (m && m.status) tl.push({ d: m.ts ? fmtDay(Date.parse(m.ts)) : '', txt: 'Status set to ' + ((ST[m.status] || [m.status])[0]) + (m.note ? ' (' + m.note + ')' : ''), hit: HEARD.has(m.status) });
+
+  // documents: the csv file_path basename, plus anything tailored for the same job id
+  const base = e.file ? e.file.split('/').pop() : '';
+  const docs = fileIndex.map((f, i) => ({ f, i }))
+    .filter(d => (base && d.f.name === base) || (e.jobId && d.f.job_id === e.jobId))
+    .sort((a, b) => (a.f.name === base ? -1 : b.f.name === base ? 1 : 0) || ((/cover/i.test(a.f.name) ? 1 : 0) - (/cover/i.test(b.f.name) ? 1 : 0)));
+  const cvFound = base && docs.some(d => d.f.name === base);
+
+  // same employer: other applications, saved actions and open queue jobs
+  const ck = ckey(e.company);
+  const otherApps = all.filter(y => y.e.key !== key && ckey(y.e.company) === ck);
+  const keys = new Set(all.map(y => y.e.key));
+  const otherActs = Object.values(actions).filter(a => ckey(a.employer) === ck
+    && ['reserve', 'shortlist', 'tailor', 'research'].includes(a.action) && !keys.has(normUrl(a.url)));
+  const taken = new Set([...keys, ...otherActs.map(a => normUrl(a.url))]);
+  const openJobs = jobs.filter(j => ckey(j.employer) === ck && !removed[j.id] && !actions[j.id] && !taken.has(normUrl(j.url)))
+    .sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 6);
+  const nOther = otherApps.length + otherActs.length + openJobs.length;
+
+  const followHint = HEARD.has(s.code) ? 'You have heard back. Keep the conversation going from your inbox.'
+    : s.code === 'followup' ? `It has been ${e.days} days with no reply. A short, specific note to a recruiter or the hiring manager is reasonable now.`
+    : s.code === 'awaiting' ? `Most replies arrive within 10 days. Follow-up opens ${fmtDay(e.t + 10 * 86400000)}.`
+    : '';
+  const kw = roleKeyword(e.role);
+  const li = q => 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(q);
+  const STATUS_BTNS = [['interview', 'Interview', 'a-applied'], ['replied', 'Replied', 'a-short'], ['offer', 'Offer', 'a-applied'],
+    ['rejected', 'Rejected', 'a-skip'], ['withdrawn', 'Withdrawn', 'a-skip']];
+
+  $('#sheetBody').innerHTML = `
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:4px">${avatarHtml(e.company)}
+      <div style="min-width:0"><h2 style="margin:0">${esc(e.role)}</h2>
+      <div class="sub" style="margin:0"><b>${esc(e.company)}</b>${e.location ? ' · ' + esc(shortLoc(e.location)) : ''}</div></div>
+    </div>
+    <div class="badges" style="margin-top:8px">${statusChip(s)}${e.grade ? `<span class="badge b-grade mono">Grade ${esc(e.grade)}</span>` : ''}${ats ? `<span class="badge b-src">${esc(ats)}</span>` : ''}</div>
+    <dl class="kv">
+      <dt>${e.applied ? 'Applied' : 'Drafted'}</dt><dd>${fmtDay(e.t)} · ${agoTxt(e.days)}</dd>
+      <dt>Status</dt><dd>${(ST[s.code] || ST.awaiting)[0]}<span style="color:var(--ink3)"> · ${s.src === 'manual' ? 'set by you' : s.src === 'notes' ? 'from email notes' : 'by age'}</span></dd>
+      ${e.grade ? `<dt>Grade</dt><dd class="mono">${esc(e.grade)}</dd>` : ''}
+      ${e.archetype ? `<dt>Archetype</dt><dd>${esc(e.archetype)}</dd>` : ''}
+      ${e.sponsor ? `<dt>Sponsorship</dt><dd>${esc(e.sponsor)}</dd>` : ''}
+    </dl>
+    <div class="actions"><a class="abtn a-open" href="${esc(e.url)}" target="_blank" rel="noopener">Open posting ↗</a></div>
+
+    <h3 class="sec" style="margin:16px 0 6px">Timeline</h3>
+    <ol class="tl">${tl.map(t => `<li${t.hit ? ' class="hit"' : ''}>${t.d ? `<span class="d">${esc(t.d)}</span>` : ''}${esc(t.txt)}</li>`).join('')}</ol>
+
+    <h3 class="sec" style="margin:16px 0 6px">CV used</h3>
+    ${!base ? '<p class="hint" style="margin:0 0 6px">Not recorded in the application log.</p>'
+      : cvFound ? '' : `<p class="hint" style="margin:0 0 6px"><span class="mono">${esc(base)}</span> is not in Files.</p>`}
+    ${docs.map(d => `<div class="file-card" style="padding:9px 12px"><div class="fi"><div class="fl" style="font-size:13px">${esc(d.f.label)}</div>
+      <div class="fn">${d.f.name === base ? 'Sent with this application' : 'Made for this job'}</div></div>
+      <button data-fi="${d.i}" data-act="preview" style="background:var(--card);color:var(--ink);border:1px solid var(--line2)">Preview</button>
+      <button data-fi="${d.i}" data-act="save">Save</button></div>`).join('')}
+
+    <h3 class="sec" style="margin:16px 0 6px">Update status</h3>
+    <div class="actions three">
+      ${STATUS_BTNS.map(([k, l, c]) => `<button class="abtn ${c}" data-appstatus="${k}" aria-pressed="${!!(m && m.status === k)}">${l}</button>`).join('')}
+      <button class="abtn a-undo" data-appstatus="reset"${m ? '' : ' disabled'}>Reset to automatic</button>
+    </div>
+
+    <h3 class="sec" style="margin:16px 0 6px">Follow up</h3>
+    ${followHint ? `<p class="hint" style="margin:0 0 6px">${esc(followHint)}</p>` : ''}
+    <div class="actions">
+      <a class="abtn a-short" target="_blank" rel="noopener" href="${li(e.company + ' recruiter')}">🧑‍💼 Recruiters</a>
+      <a class="abtn a-short" target="_blank" rel="noopener" href="${li(e.company + ' ' + kw + ' manager')}">🎯 ${esc(kw)} manager</a>
+    </div>
+
+    ${nOther ? `<h3 class="sec" style="margin:16px 0 6px">Other roles at ${esc(e.company)}</h3>
+      ${otherApps.map(y => appCardHtml(y, true)).join('')}
+      ${otherActs.map(a => actCardHtml(a, true)).join('')}
+      ${openJobs.map(j => `<div class="card compact" data-id="${esc(j.id)}" role="button" tabindex="0">
+        <div class="cbody"><div class="row1"><span class="title" style="font-size:13.5px">${esc(j.title)}</span>
+        ${j.score ? `<span class="badge ${j.score >= 60 ? 'b-applied' : 'b-src'} mono">Match ${j.score}</span>` : ''}</div>
+        <div class="meta"><span>Open in the queue</span></div></div></div>`).join('')}` : ''}
+
+    <div class="actions" style="margin-top:20px">
+      <button class="abtn a-undo" data-appact="hide">Hide from pipeline</button>
+      ${e.act ? '<button class="abtn a-undo" data-appact="unmark">Remove phone mark</button>' : ''}
+    </div>`;
+  showSheet('Application details');
+}
+function openActionSheet(a){
+  sheetJob = null; sheetApp = null;
+  const inQueue = jobs.some(j => j.id === a.job_id);
+  $('#sheetBody').innerHTML = `
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:4px">${avatarHtml(a.employer)}
+      <div style="min-width:0"><h2 style="margin:0">${esc(a.title)}</h2>
+      <div class="sub" style="margin:0"><b>${esc(a.employer)}</b>${a.location ? ' · ' + esc(shortLoc(a.location)) : ''}</div></div>
+    </div>
+    <div class="badges" style="margin-top:8px">${badgeFor(a.action)}</div>
+    ${inQueue ? '' : '<p class="hint">This posting has left the queue. It may have closed, so check it before applying.</p>'}
+    <dl class="kv">
+      ${a.ts ? `<dt>Marked</dt><dd>${fmtDay(Date.parse(a.ts))}</dd>` : ''}
+      ${a.note ? `<dt>Note</dt><dd>${esc(a.note)}</dd>` : ''}
+    </dl>
+    <div class="actions">
+      ${a.url ? `<a class="abtn a-open" href="${esc(a.url)}" target="_blank" rel="noopener">Open posting ↗</a>` : ''}
+      <button class="abtn a-undo" data-markdel="${esc(a.job_id)}">${a.action === 'reserve' ? 'Remove from bench' : 'Remove phone mark'}</button>
+    </div>`;
+  showSheet('Saved role');
+}
+async function setAppStatus(key, status, btn){
+  const e = pipelineEntries().find(x => x.key === key);
+  const prev = appStatus[key];
+  if (status === 'reset') delete appStatus[key];
+  else appStatus[key] = { status, ts: new Date().toISOString(), note: 'set on phone' };
+  btn.disabled = true;
+  try {
+    await writeJSON('app-status.json', appStatus,
+      'status: ' + (e ? e.company + ' — ' + e.role : key) + ' → ' + (status === 'reset' ? 'automatic' : status));
+    toast(status === 'reset' ? 'Status back to automatic' : 'Status: ' + ST[status][0]);
+    renderPipeline();
+    if (sheetApp === key) openAppSheet(key);
+  } catch(err){
+    if (prev) appStatus[key] = prev; else delete appStatus[key];
+    btn.disabled = false;
+    toast(saveErrMsg(err));
+  }
+}
+$('#sheetBody').addEventListener('click', async ev => {
+  const ac = ev.target.closest('.card[data-app]');
+  if (ac){ openAppSheet(ac.dataset.app); return; }
+  const sb = ev.target.closest('button[data-appstatus]');
+  if (sb && sheetApp){ await setAppStatus(sheetApp, sb.dataset.appstatus, sb); return; }
+  const hb = ev.target.closest('button[data-appact]');
+  if (hb && sheetApp){
+    const key = sheetApp;
+    const e = pipelineEntries().find(x => x.key === key); if (!e) return;
+    if (hb.dataset.appact === 'hide'){
+      if (!confirm('Hide this application from the pipeline? The application log itself is not changed.')) return;
+      hb.disabled = true;
+      hiddenApps.push(key);
+      try { await writeJSON('hidden-apps.json', { keys: hiddenApps }, 'pipeline: hide ' + e.company + ' — ' + e.role); }
+      catch(err){ hiddenApps = hiddenApps.filter(k => k !== key); hb.disabled = false; toast(saveErrMsg(err)); return; }
+      toast('Hidden from pipeline');
+    } else {
+      if (!e.act) return;
+      if (!confirm('Remove the “I applied” mark made on this phone?')) return;
+      hb.disabled = true;
+      const id = e.act.job_id, saved = actions[id];
+      delete actions[id];
+      try { await writeJSON('actions.json', actions, 'pipeline: remove applied mark: ' + e.company + ' — ' + e.role); }
+      catch(err){ actions[id] = saved; hb.disabled = false; toast(saveErrMsg(err)); return; }
+      toast('Phone mark removed');
+    }
+    closeSheet(); renderPipeline(); renderQueue();
     return;
   }
-  const hide = e.target.closest('button[data-apphide]');
-  const adel = e.target.closest('button[data-actdel]');
-  if (!hide && !adel) return;
-  const b = hide || adel; b.disabled = true;
-  try {
-    if (hide){
-      hiddenApps.push(hide.dataset.apphide);
-      await writeJSON('hidden-apps.json', { keys: hiddenApps }, 'pipeline: hide application row');
-    } else {
-      delete actions[adel.dataset.actdel];
-      await writeJSON('actions.json', actions, 'pipeline: remove acted mark');
-    }
-    toast('Removed'); renderPipeline(); renderQueue();
-  } catch(err){ b.disabled = false; toast(saveErrMsg(err)); }
+  const md = ev.target.closest('button[data-markdel]');
+  if (md){
+    const id = md.dataset.markdel, saved = actions[id]; if (!saved) return;
+    md.disabled = true;
+    delete actions[id];
+    try { await writeJSON('actions.json', actions, (saved.action === 'reserve' ? 'reserve: remove from bench: ' : 'pipeline: remove mark: ') + saved.employer + ' — ' + saved.title); }
+    catch(err){ actions[id] = saved; md.disabled = false; toast(saveErrMsg(err)); return; }
+    toast(saved.action === 'reserve' ? 'Removed from bench' : 'Mark removed');
+    closeSheet(); renderPipeline(); renderQueue();
+  }
 });
+$('#panel-pipeline').addEventListener('click', e => {
+  const chip = e.target.closest('[data-pf]');
+  if (chip){ pipeFilter = chip.dataset.pf; renderPipeline(); return; }
+  const ac = e.target.closest('.card[data-app]');
+  if (ac){ openAppSheet(ac.dataset.app); return; }
+  const jc = e.target.closest('.card[data-id]');
+  if (jc){
+    const j = jobs.find(x => x.id === jc.dataset.id);
+    if (j) openSheet(j); else toast('This posting has left the queue — it may have closed');
+  }
+});
+$('#pipeQ').addEventListener('input', renderPipeline);
+$('#panel-reserve').addEventListener('click', e => {
+  const rc = e.target.closest('.card[data-res]'); if (!rc) return;
+  const j = jobs.find(x => x.id === rc.dataset.res);
+  if (j) openSheet(j);
+  else if (actions[rc.dataset.res]) openActionSheet(actions[rc.dataset.res]);
+});
+// Enter / Space on any role=button card in these regions acts like a tap.
+['#panel-pipeline', '#panel-reserve', '#sheetBody'].forEach(sel => $(sel).addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const c = e.target.closest('.card[role="button"]');
+  if (!c || c !== e.target) return;
+  e.preventDefault(); c.click();
+}));
 
 /* ---------- inbox ---------- */
 $('#sendUrls').addEventListener('click', async () => {
@@ -1275,7 +1676,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-07.9';
+const APP_BUILD = '2026-12-07.10';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
@@ -1419,12 +1820,13 @@ function populateFilterOptions(){
 
 /* ---------- load ---------- */
 async function loadAll(){
-  const [qd, ad, act, inb, md, fi, pf, rm, ha, pk] = await Promise.all([
+  const [qd, ad, act, inb, md, fi, pf, rm, ha, pk, ast] = await Promise.all([
     readJSON('queue.json'), readJSON('apps.json'), readJSON('actions.json'),
     readJSON('inbox.json'), readJSON('meta.json'), readJSON('files/index.json'),
     readJSON('profiles.json'), readJSON('removed.json'), readJSON('hidden-apps.json'),
-    readJSON('picks.json'),
+    readJSON('picks.json'), readJSON('app-status.json').catch(() => null), // optional file
   ]);
+  appStatus = ast && typeof ast === 'object' ? ast : {};
   jobs = qd && qd.jobs || [];
   apps = ad && ad.rows || [];
   hiddenApps = ha && ha.keys || [];
@@ -1452,8 +1854,11 @@ async function start(){
   }
   $('#app').hidden = false;
   try {
-    const t = localStorage.getItem('ao-tab');
-    if (t && $('#panel-' + t)) document.querySelector(`[data-tab="${t}"]`).click();
+    // A #pipeline / #reserve style deep link wins over the last-used tab.
+    const h = location.hash.slice(1);
+    let t = /^[a-z]+$/.test(h) && $('#panel-' + h) ? h : '';
+    if (!t) t = localStorage.getItem('ao-tab');
+    if (t && /^[a-z]+$/.test(t) && $('#panel-' + t)) document.querySelector(`[data-tab="${t}"]`).click();
   } catch(e){}
   try { await loadAll(); }
   catch(err){
