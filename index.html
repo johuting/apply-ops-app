@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 :root{
+  --maxw:640px;
   --paper:#FAF8F5; --card:#FFFFFF; --ink:#1C1917; --ink2:#57534E; --ink3:#8A8580;
   --line:#E7E2DB; --line2:#D6D0C7;
   --accent:#B42B36; --accent-ink:#FFFFFF; --accent-soft:#F7E9EA;
@@ -58,15 +59,17 @@ body{
   padding-bottom:env(safe-area-inset-bottom);
 }
 .mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
-.wrap{max-width:640px;margin:0 auto;padding:0 14px 90px}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 14px 90px}
 header.top{
-  position:sticky;top:0;z-index:20;background:var(--head-bg);
-  -webkit-backdrop-filter:blur(14px) saturate(1.4);
-  backdrop-filter:blur(14px) saturate(1.4);
+  position:sticky;top:0;z-index:20;
   border-bottom:1px solid var(--line);
   padding-top:env(safe-area-inset-top);
 }
-.brand{display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto;padding:12px 14px 6px}
+/* the blur sits on a pseudo-element: backdrop-filter on the header itself would
+   trap the fixed bottom tab bar (mobile) inside the header box */
+header.top::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--head-bg);
+  -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
+.brand{display:flex;align-items:center;gap:10px;max-width:var(--maxw);margin:0 auto;padding:12px 14px 6px}
 .brand h1{
   font-family:'Bricolage Grotesque','Public Sans',sans-serif;
   font-weight:800;font-size:22px;margin:0;letter-spacing:-.02em;
@@ -74,16 +77,59 @@ header.top{
 .brand h1 .dot{color:var(--accent)}
 .brand .sync{margin-left:auto;font-size:11px;color:var(--ink3);font-family:'IBM Plex Mono',monospace}
 .iconbtn{appearance:none;border:0;background:none;color:var(--ink2);cursor:pointer;font-size:16px;padding:4px}
-nav.tabs{display:flex;gap:0;max-width:640px;margin:0 auto;padding:0 6px;overflow-x:auto;scrollbar-width:none}
+/* tabs: pill bar on tablet/desktop, bottom tab bar on phones */
+nav.tabs{display:flex;gap:4px;max-width:var(--maxw);margin:0 auto;padding:4px 14px 10px;overflow-x:auto;scrollbar-width:none}
 nav.tabs::-webkit-scrollbar{display:none}
 nav.tabs button{
-  appearance:none;border:0;background:none;color:var(--ink2);
-  font:600 13px 'Public Sans',sans-serif;letter-spacing:.01em;white-space:nowrap;flex-shrink:0;
-  padding:10px 9px;border-bottom:2px solid transparent;cursor:pointer;
+  appearance:none;border:1px solid transparent;background:none;color:var(--ink2);cursor:pointer;
+  font:600 13.5px 'Public Sans',sans-serif;letter-spacing:.005em;white-space:nowrap;flex-shrink:0;
+  display:flex;align-items:center;gap:7px;padding:7px 13px 7px 11px;border-radius:999px;
+  transition:background .15s ease,color .15s ease,box-shadow .15s ease;
 }
-nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
-nav.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
-nav.tabs button .n{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink3);margin-left:4px}
+nav.tabs svg{width:17px;height:17px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs .ico{display:contents}
+nav.tabs .lbl{order:1}
+nav.tabs .n{order:2}
+@media (hover:hover){ nav.tabs button:hover{background:var(--skip-soft);color:var(--ink)} }
+nav.tabs button[aria-selected="true"]{background:var(--ink);color:var(--paper);box-shadow:var(--elev2)}
+nav.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav.tabs .n{font:600 11px 'IBM Plex Mono',monospace;background:var(--line);color:var(--ink2);
+  border-radius:999px;padding:1px 7px;min-width:20px;text-align:center;font-variant-numeric:tabular-nums}
+nav.tabs .n:empty{display:none}
+#fToggle{display:none}
+#fCount:empty{display:none}
+@media (max-width:699px){ #fToggle{display:inline-flex;align-items:center} }
+nav.tabs button[aria-selected="true"] .n{background:var(--accent);color:#fff}
+@media (max-width:699px){
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;max-width:none;margin:0;
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;overflow:visible;
+    padding:6px 2px calc(6px + env(safe-area-inset-bottom));
+    background:var(--head-bg);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);
+    border-top:1px solid var(--line)}
+  nav.tabs button{flex-direction:column;gap:3px;padding:2px 0;border-radius:0;font-size:10.5px;font-weight:600;color:var(--ink3);min-width:0}
+  nav.tabs button .lbl{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  nav.tabs .ico{position:relative;display:flex;align-items:center;justify-content:center;order:0;width:52px;height:30px;border-radius:999px;transition:background .15s ease}
+  nav.tabs svg{width:21px;height:21px}
+  nav.tabs button[aria-selected="true"]{background:none;color:var(--accent);box-shadow:none}
+  nav.tabs button[aria-selected="true"] .ico{background:var(--accent-soft)}
+  nav.tabs .n{position:absolute;top:-3px;left:30px;font-size:9.5px;padding:0 5px;min-width:16px;line-height:15px;
+    background:var(--accent);color:#fff;box-shadow:0 0 0 2px var(--card)}
+  @media (hover:hover){ nav.tabs button:hover{background:none} }
+  .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  /* preset rows swipe sideways; detailed filters fold behind a Filters button */
+  .filters.swipe{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding-left:14px;padding-right:14px;
+    -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .filters.swipe::-webkit-scrollbar{display:none}
+  .filters.swipe .chip{flex-shrink:0;white-space:nowrap}
+  #moreFilters input[type=search]{flex:1 1 60%;min-width:0}
+  #moreFilters:not(.open)>:not(input):not(#fToggle):not(#fReset){display:none}
+  #fToggle[aria-expanded="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+/* source logo (LinkedIn etc.) */
+.srclogo{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;vertical-align:-3px}
+.srclogo svg{width:16px;height:16px;display:block}
+.card .row1 .srclogo{align-self:center}
 
 .panel{display:none}
 .panel.active{display:block}
@@ -288,7 +334,23 @@ details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offse
 .actions.three .abtn{padding:11px 6px;font-size:13px}
 .abtn[aria-pressed="true"]{box-shadow:inset 0 0 0 2px currentColor}
 .sheet h2:focus:not(:focus-visible){outline:none}
-@media (prefers-reduced-motion: reduce){ .sheet,.backdrop,.toast{transition:none} }
+@media (min-width:1024px){
+  :root{--maxw:1120px}
+  #queueList,#appsList,#nextList,#reserveList,#outList,#filesList,#skipList{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;align-items:stretch}
+  #queueList>*,#appsList>*,#nextList>*,#reserveList>*,#outList>*,#filesList>*,#skipList>*{margin:0}
+  #queueList>:not(.card),#appsList>:not(.card),#nextList>:not(.card),#reserveList>:not(.card),
+  #outList>:not(.oc),#filesList>:not(.file-card),#skipList>:not(.card){grid-column:1/-1}
+  #outList{align-items:start}
+  h3.sec{margin:22px 0 2px}
+  .filters input[type=search]{flex:1 1 340px}
+  .sheet{left:auto;right:0;top:0;bottom:0;width:min(560px,46vw);max-width:none;max-height:none;margin:0;
+    border-radius:18px 0 0 18px;transform:translateX(105%);box-shadow:-12px 0 40px rgba(28,25,23,.18);
+    padding:18px 26px calc(24px + env(safe-area-inset-bottom))}
+  .sheet.show{transform:translateX(0)}
+  .sheet .grab{display:none}
+}
+@media (prefers-reduced-motion: reduce){ .sheet,.backdrop,.toast,nav.tabs button,nav.tabs .ico{transition:none} }
 </style>
 </head>
 <body>
@@ -315,29 +377,30 @@ details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offse
     <button class="iconbtn" id="themeBtn" title="Theme: auto" aria-label="Switch theme">◐</button>
     <button class="iconbtn" id="refreshBtn" title="Refresh jobs now" aria-label="Refresh jobs now">↻</button>
   </div>
-  <nav class="tabs" role="tablist">
-    <button role="tab" aria-selected="true" data-tab="queue">Queue<span class="n" id="nQueue"></span></button>
-    <button role="tab" aria-selected="false" data-tab="pipeline">Pipeline<span class="n" id="nPipe"></span></button>
-    <button role="tab" aria-selected="false" data-tab="reserve">Reserve<span class="n" id="nReserve"></span></button>
-    <button role="tab" aria-selected="false" data-tab="outreach">Outreach<span class="n" id="nOutreach"></span></button>
-    <button role="tab" aria-selected="false" data-tab="inbox">Add Job<span class="n" id="nInbox"></span></button>
-    <button role="tab" aria-selected="false" data-tab="files">Files</button>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" aria-selected="true" data-tab="queue"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg><span class="n" id="nQueue"></span></span><span class="lbl">Queue</span></button>
+    <button role="tab" aria-selected="false" data-tab="pipeline"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg><span class="n" id="nPipe"></span></span><span class="lbl">Pipeline</span></button>
+    <button role="tab" aria-selected="false" data-tab="reserve"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="n" id="nReserve"></span></span><span class="lbl">Reserve</span></button>
+    <button role="tab" aria-selected="false" data-tab="outreach"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="n" id="nOutreach"></span></span><span class="lbl">Outreach</span></button>
+    <button role="tab" aria-selected="false" data-tab="inbox"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span class="n" id="nInbox"></span></span><span class="lbl">Add job</span></button>
+    <button role="tab" aria-selected="false" data-tab="files"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13h6M9 17h6"/></svg></span><span class="lbl">Files</span></button>
   </nav>
 </header>
 
 <div class="wrap">
   <section class="panel active" id="panel-queue">
-    <div class="filters" id="profileRow" style="padding-bottom:0"></div>
+    <div class="filters swipe" id="profileRow" style="padding-bottom:0"></div>
     <div class="stats" id="queueStats"></div>
-    <div class="filters" id="presetRow" style="padding-bottom:0">
+    <div class="filters swipe" id="presetRow" style="padding-bottom:0">
       <button class="chip" data-preset="ready" aria-pressed="false">🎯 Sponsorship-ready</button>
       <button class="chip" data-preset="startups" aria-pressed="false">🚀 Startups</button>
       <button class="chip" data-preset="fresh" aria-pressed="false">🆕 New this week</button>
       <button class="chip" data-preset="closing" aria-pressed="false">⏳ Closing soon</button>
       <button class="chip" data-preset="short" aria-pressed="false">☆ My shortlist</button>
     </div>
-    <div class="filters">
+    <div class="filters" id="moreFilters">
       <input type="search" id="q" placeholder="Search title, employer, city…" aria-label="Search jobs">
+      <button class="chip" id="fToggle" aria-expanded="false" aria-controls="moreFilters">Filters<span class="n" id="fCount"></span></button>
       <button class="chip" id="fLmia" aria-pressed="false">LMIA confirmed</button>
       <button class="chip" id="fIntl" aria-pressed="false">Open to international</button>
       <button class="chip" id="fHideSkip" aria-pressed="true">Hide done</button>
@@ -429,6 +492,11 @@ details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offse
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
+const LI_SVG = '<svg viewBox="0 0 24 24" role="img" aria-label="LinkedIn"><title>From LinkedIn</title><rect width="24" height="24" rx="4" fill="#0A66C2"/><path fill="#fff" d="M7.1 9.4H4.4V19h2.7V9.4zM5.75 5a1.56 1.56 0 1 0 0 3.12 1.56 1.56 0 0 0 0-3.12zM19.6 19h-2.7v-4.67c0-1.12-.02-2.55-1.55-2.55-1.56 0-1.8 1.22-1.8 2.47V19h-2.7V9.4h2.6v1.35h.04c.4-.75 1.35-1.55 2.8-1.55 3 0 3.55 1.8 3.55 4.4V19z"/></svg>';
+function srcLogo(src){
+  if (src === 'linkedin') return '<span class="srclogo">' + LI_SVG + '</span>';
+  return '';
+}
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ---------- GitHub data layer ---------- */
@@ -671,7 +739,7 @@ function renderQueue(){
     return `<div class="card" data-id="${esc(j.id)}" role="button" tabindex="0">
       ${avatarHtml(j.employer)}
       <div class="cbody">
-      <div class="row1"><span class="title">${esc(j.title)}</span></div>
+      <div class="row1"><span class="title">${esc(j.title)}</span>${srcLogo(j.source)}</div>
       <div class="emp"><b>${esc(j.employer)}</b>${j.location ? ' · ' + esc(j.location) : ''}${count[j.employer] > 1 ? ` · <span style="color:var(--info);font-weight:600">${count[j.employer]} roles here</span>` : ''}</div>
       <div class="meta">
         ${j.noc ? `<span class="mono">NOC ${esc(j.noc)}</span>` : ''}
@@ -687,7 +755,7 @@ function renderQueue(){
         ${j.lmiaC === 'yes' ? '<span class="badge b-lmiac">LMIA ✓</span>' : (j.lmia === 'yes' ? '<span class="badge b-lmia">LMIA flag</span>' : '')}
         ${j.intl === 'open' ? '<span class="badge b-applied">Intl OK</span>' : (j.intl === 'domestic' ? '<span class="badge b-skip">Domestic only</span>' : '')}
         ${PNP.has(j.province) ? '<span class="badge b-src">PNP-fav</span>' : ''}
-        ${j.source && j.source !== 'jobbank' ? `<span class="badge b-src">${esc(j.source)}</span>` : ''}
+        ${j.source && j.source !== 'jobbank' && !srcLogo(j.source) ? `<span class="badge b-src">${esc(j.source)}</span>` : ''}
         ${badgeFor(st)}
       </div>
       </div>
@@ -735,6 +803,9 @@ function anyFilterActive(){
 function refreshFilterLook(){
   ['#fAge','#fProv','#fNoc','#fSrc'].forEach(sel => $(sel).classList.toggle('on', !!$(sel).value));
   $('#fReset').hidden = !anyFilterActive();
+  const nOn = ['#fAge','#fProv','#fNoc','#fSrc'].filter(sel => $(sel).value).length
+    + ['#fLmia','#fIntl'].filter(sel => $(sel).getAttribute('aria-pressed') === 'true').length;
+  $('#fCount').textContent = nOn || '';
 }
 function resetFilters(){
   $('#q').value = ''; $('#fProv').value = ''; $('#fNoc').value = ''; $('#fSrc').value = ''; $('#fAge').value = '';
@@ -747,6 +818,10 @@ function resetFilters(){
 function clearPresetLook(){
   document.querySelectorAll('#presetRow .chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
 }
+$('#fToggle').addEventListener('click', () => {
+  const open = $('#moreFilters').classList.toggle('open');
+  $('#fToggle').setAttribute('aria-expanded', open);
+});
 $('#fReset').addEventListener('click', () => {
   resetFilters(); clearPresetLook();
   shown = 60; refreshFilterLook(); renderQueue();
@@ -840,7 +915,7 @@ function openSheet(j){
       ${j.posted ? `<dt>Posted</dt><dd>${esc(j.posted)}</dd>` : ''}
       ${j.until ? `<dt>Apply by</dt><dd><b>${esc(j.until)}</b></dd>` : ''}
       ${j.seen ? `<dt>First seen</dt><dd>${esc(j.seen)}</dd>` : ''}
-      <dt>Source</dt><dd>${esc(j.source || 'jobbank')}</dd>
+      <dt>Source</dt><dd>${j.source === 'linkedin' ? srcLogo('linkedin') + ' LinkedIn' : j.source === 'jobbank' || !j.source ? 'Job Bank' : esc(j.source)}</dd>
     </dl>
     <div class="actions">
       <a class="abtn a-open" href="${esc(j.url)}" target="_blank" rel="noopener">Open posting ↗</a>
@@ -1881,7 +1956,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-08.2';
+const APP_BUILD = '2026-12-08.3';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
@@ -2047,7 +2122,7 @@ async function loadAll(){
   if (selProfile && !profiles.some(p => p.id === selProfile)) selProfile = '';
   $('#syncLabel').textContent = meta && meta.lastRefresh ? '↻ ' + meta.lastRefresh.slice(0, 16) : '';
   const srcs = [...new Set(jobs.map(j => j.source).filter(Boolean))].sort();
-  $('#fSrc').innerHTML = '<option value="">All sources</option>' + srcs.map(s => `<option>${esc(s)}</option>`).join('');
+  $('#fSrc').innerHTML = '<option value="">All sources</option>' + srcs.map(s => `<option value="${esc(s)}">${esc(({linkedin:'LinkedIn', jobbank:'Job Bank', workday:'Workday', ats:'Company sites'})[s] || s)}</option>`).join('');
   populateFilterOptions();
   renderProfileRow();
   renderQueue(); renderPipeline(); renderInbox(); renderFiles(); renderOutreach();
