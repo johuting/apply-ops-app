@@ -174,6 +174,30 @@ select.chip{padding:6px 8px}
 .a-short{background:var(--info-soft);color:var(--info)}
 .a-tailor{background:var(--accent-soft);color:var(--accent)}
 .a-research{background:var(--info-soft);color:var(--info)}
+/* outreach */
+.oc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:var(--elev1)}
+.oc .ohead{display:flex;gap:11px;align-items:flex-start}
+.oc .who{font-weight:700;font-size:15px;color:var(--ink);text-decoration:none}
+.oc .who:hover{text-decoration:underline}
+.oc .otitle{color:var(--ink2);font-size:13px}
+.oc .ojobs{font-size:12.5px;color:var(--ink3);margin-top:3px}
+.oc .ojobs a{color:var(--info)}
+.oc .owhy{font-size:12.5px;color:var(--ink2);margin-top:6px}
+.oc .msg{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0 6px;font-size:13.5px;line-height:1.45;white-space:pre-wrap}
+.oc .mhead{display:flex;align-items:center;gap:8px;margin-top:10px;font:700 12px 'Public Sans',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3)}
+.oc .mhead .cnt{margin-left:auto;font:500 11px 'IBM Plex Mono',monospace;text-transform:none;letter-spacing:0}
+.oc .mhead .cnt.over{color:var(--accent);font-weight:700}
+.oc .obtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.oc .obtns .abtn{flex:1 1 auto;padding:9px 10px;font-size:13px;text-align:center;text-decoration:none}
+.oc details{margin-top:8px;font-size:12.5px;color:var(--ink3)}
+.oc details summary{cursor:pointer}
+.oc details li{margin:3px 0}
+.b-o-drafted{background:var(--skip-soft);color:var(--ink2)}
+.b-o-requested{background:var(--info-soft);color:var(--info)}
+.b-o-connected{background:var(--warn-soft);color:var(--warn)}
+.b-o-followed_up{background:var(--accent-soft);color:var(--accent)}
+.b-o-replied{background:var(--ok);color:var(--paper)}
+.b-o-skipped{background:var(--skip-soft);color:var(--skip)}
 .merow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .merow input{flex:1;padding:9px 11px;border:1px solid var(--line2);border-radius:9px;background:var(--paper);color:var(--ink);font:400 13.5px 'Public Sans',sans-serif}
 .merow button{background:var(--ink);color:var(--paper);border:0;border-radius:9px;padding:9px 12px;font:700 12px 'Public Sans',sans-serif;cursor:pointer;flex-shrink:0}
@@ -295,6 +319,7 @@ details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offse
     <button role="tab" aria-selected="true" data-tab="queue">Queue<span class="n" id="nQueue"></span></button>
     <button role="tab" aria-selected="false" data-tab="pipeline">Pipeline<span class="n" id="nPipe"></span></button>
     <button role="tab" aria-selected="false" data-tab="reserve">Reserve<span class="n" id="nReserve"></span></button>
+    <button role="tab" aria-selected="false" data-tab="outreach">Outreach<span class="n" id="nOutreach"></span></button>
     <button role="tab" aria-selected="false" data-tab="inbox">Add Job<span class="n" id="nInbox"></span></button>
     <button role="tab" aria-selected="false" data-tab="files">Files</button>
   </nav>
@@ -358,6 +383,18 @@ details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offse
     <p class="note">Max two applications per company in the first wave. A reserve fires only if the first wave gets no reply in 14 days.</p>
     <div class="stats" id="resStats"></div>
     <div id="reserveList" style="margin-top:12px"></div>
+  </section>
+
+  <section class="panel" id="panel-outreach">
+    <p class="note">Decision makers for jobs you applied to or could not apply to. Copy the note, open the profile, tap Connect, paste. When they accept, send the follow-up. Free LinkedIn allows only a few notes a month, so work top down.</p>
+    <div class="stats" id="outStats"></div>
+    <div class="filters" id="outFilters" style="padding-bottom:4px">
+      <button class="chip" data-of="todo" aria-pressed="true">To do<span class="n"></span></button>
+      <button class="chip" data-of="waiting" aria-pressed="false">Waiting<span class="n"></span></button>
+      <button class="chip" data-of="replied" aria-pressed="false">Replied<span class="n"></span></button>
+      <button class="chip" data-of="all" aria-pressed="false">All<span class="n"></span></button>
+    </div>
+    <div id="outList"></div>
   </section>
 
   <section class="panel" id="panel-inbox">
@@ -543,6 +580,7 @@ function badgeFor(st){
     shortlist:'<span class="badge b-short">Shortlist</span>',
     tailor:'<span class="badge b-tailor">Tailor requested</span>',
     research:'<span class="badge b-short">Research requested</span>',
+    outreach:'<span class="badge b-short">Outreach requested</span>',
     reserve:'<span class="badge b-short">Reserved · 2nd wave</span>',
     skipped:'<span class="badge b-skip">Skipped</span>' }[st] || '';
 }
@@ -824,9 +862,12 @@ function openSheet(j){
     <h3 class="sec" style="margin:16px 0 6px">Build my application</h3>
     <div class="actions">
       <button class="abtn a-tailor" data-act="tailor">📄 Tailored CV + cover letter</button>
-      <button class="abtn a-research" data-act="research">🔎 Research pack + outreach draft</button>
+      <button class="abtn a-research" data-act="outreach">🤝 Find decision maker + draft outreach</button>
     </div>
-    <p class="hint" style="margin-top:2px">Both are built in the next Claude sync: the research pack digs into the company (recent news, likely pain points), names who to contact, and drafts the message to send them.</p>
+    <p class="hint" style="margin-top:2px">Both are built in the next Claude sync. Outreach finds the right person on LinkedIn, checks one real fact about the employer, and drafts a connection note and follow-up. They appear in the Outreach tab.</p>
+    ${outreachForJob(j.id).length ? '<h3 class="sec" style="margin:16px 0 6px">Outreach for this job</h3>' + outreachForJob(j.id).map(c =>
+      `<div class="file-card" style="padding:9px 12px"><div class="fi"><div class="fl" style="font-size:13px"><a href="${esc(c.linkedin)}" target="_blank" rel="noopener" style="color:var(--info)">${esc(c.name)}</a> · ${esc(c.title)}</div><div class="fn">${esc(OSTAT[c.status] || c.status)}</div></div>
+      <button class="rmurl" data-goout="${esc(c.id)}" style="color:var(--info)">Open in Outreach</button></div>`).join('') : ''}
     ${j.applyEmail ? `<h3 class="sec" style="margin:16px 0 6px">This employer accepts email applications</h3>
       <div class="actions"><button class="abtn a-applied mailbtn">✉️ Draft email to ${esc(j.applyEmail)}</button></div>
       <p class="hint" style="margin-top:2px">Opens your mail app pre-addressed. If a tailored cover letter for this employer is in Files, its text is placed in the body automatically — you only attach the CV and send.</p>` : ''}
@@ -946,7 +987,7 @@ $('#sheet').addEventListener('click', async e => {
       profile: (j.profiles || [])[0] || '' };
     await writeJSON('actions.json', actions,
       (act === 'undo' ? 'undo mark: ' : act + ': ') + j.employer + ' — ' + j.title);
-    toast({applied:'Marked applied',shortlist:'Shortlisted',reserve:'On the reserve bench — fires if no reply in ~2 weeks',tailor:'Tailor requested — ready next sync',research:'Research pack requested — ready next sync',skipped:'Skipped',undo:'Mark removed'}[act] || 'Saved');
+    toast({applied:'Marked applied',shortlist:'Shortlisted',reserve:'On the reserve bench — fires if no reply in ~2 weeks',tailor:'Tailor requested — ready next sync',research:'Research pack requested — ready next sync',outreach:'Outreach requested — decision maker and messages ready next sync',skipped:'Skipped',undo:'Mark removed'}[act] || 'Saved');
     closeSheet(); renderQueue(); renderPipeline();
   } catch(err){
     b.disabled = false;
@@ -1114,7 +1155,7 @@ function renderPipeline(){
 
   const keys = new Set(all.map(x => x.e.key));
   const acts = Object.values(actions).sort((a, b) => (b.ts || '').localeCompare(a.ts || ''));
-  const next = acts.filter(a => ['shortlist', 'tailor', 'research'].includes(a.action) && !keys.has(normUrl(a.url)));
+  const next = acts.filter(a => ['shortlist', 'tailor', 'research', 'outreach'].includes(a.action) && !keys.has(normUrl(a.url)));
   $('#nextList').innerHTML = next.length ? next.map(a => actCardHtml(a)).join('')
     : '<p class="empty" style="padding:20px">Nothing lined up. Shortlist a job in the queue to see it here.</p>';
   const skipped = acts.filter(a => a.action === 'skipped');
@@ -1219,7 +1260,7 @@ function openAppSheet(key){
   const otherApps = all.filter(y => y.e.key !== key && ckey(y.e.company) === ck);
   const keys = new Set(all.map(y => y.e.key));
   const otherActs = Object.values(actions).filter(a => ckey(a.employer) === ck
-    && ['reserve', 'shortlist', 'tailor', 'research'].includes(a.action) && !keys.has(normUrl(a.url)));
+    && ['reserve', 'shortlist', 'tailor', 'research', 'outreach'].includes(a.action) && !keys.has(normUrl(a.url)));
   const taken = new Set([...keys, ...otherActs.map(a => normUrl(a.url))]);
   const openJobs = jobs.filter(j => ckey(j.employer) === ck && !removed[j.id] && !actions[j.id] && !taken.has(normUrl(j.url)))
     .sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 6);
@@ -1446,6 +1487,134 @@ $('#inboxList').addEventListener('click', async e => {
     await writeJSON('inbox.json', { items: inbox }, 'inbox: remove 1 URL');
     toast('Removed'); renderInbox();
   } catch(err){ inbox.splice(i, 0, item); toast(saveErrMsg(err)); b.disabled = false; }
+});
+
+/* ---------- outreach (decision makers on LinkedIn) ---------- */
+let outreach = { contacts: [] };
+let outFilter = 'todo';
+const OSTAT = { drafted:'Drafted · not sent', requested:'Request sent', connected:'Connected · send follow-up',
+  followed_up:'Follow-up sent', replied:'Replied', skipped:'Skipped' };
+const OF = {
+  todo: s => s === 'drafted' || s === 'connected',
+  waiting: s => s === 'requested' || s === 'followed_up',
+  replied: s => s === 'replied',
+  all: s => true,
+};
+const NOTE_MAX = 200;
+function outreachForJob(id){ return (outreach.contacts || []).filter(c => (c.job_ids || []).includes(id)); }
+function oNext(c){
+  return { drafted: [['requested', '✓ I sent the request']],
+    requested: [['connected', '🤝 They accepted']],
+    connected: [['followed_up', '✓ I sent the follow-up']],
+    followed_up: [['replied', '💬 They replied']],
+    replied: [], skipped: [] }[c.status] || [];
+}
+function outCardHtml(c, i){
+  const jobsTxt = (c.jobs || []).map(j => `<a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a>${j.ref ? ' #' + esc(j.ref) : ''}`).join(' · ');
+  const nlen = (c.note || '').length;
+  const last = (c.history || []).slice(-1)[0];
+  const showFollow = ['connected', 'followed_up', 'replied'].includes(c.status);
+  return `<div class="oc" id="oc-${esc(c.id)}">
+    <div class="ohead">${avatarHtml(c.employer)}
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap">
+          <a class="who" href="${esc(c.linkedin)}" target="_blank" rel="noopener">${esc(c.name)} ↗</a>
+          <span class="badge b-o-${esc(c.status)}" style="margin-left:auto">${esc(OSTAT[c.status] || c.status)}</span>
+        </div>
+        <div class="otitle">${esc(c.title)} · <b>${esc(c.employer)}</b></div>
+        ${jobsTxt ? `<div class="ojobs">${jobsTxt}</div>` : ''}
+        ${c.route ? `<div class="ojobs">${esc(c.route)}</div>` : ''}
+        ${c.why ? `<div class="owhy">Why them: ${esc(c.why)}</div>` : ''}
+      </div>
+    </div>
+    <div class="mhead">1 · Connection note<span class="cnt${nlen > NOTE_MAX ? ' over' : ''}">${nlen}/${NOTE_MAX}</span></div>
+    <div class="msg">${esc(c.note)}</div>
+    <div class="obtns">
+      <a class="abtn a-applied" href="${esc(c.linkedin)}" target="_blank" rel="noopener" data-ocopy="note" data-oi="${i}">Copy note + open profile ↗</a>
+      <button class="abtn a-short" data-ocopy="note" data-oi="${i}">Copy note</button>
+    </div>
+    ${showFollow ? '' : '<details><summary>Follow-up message (send after they accept)</summary>'}
+    <div class="mhead">2 · Follow-up after they accept<span class="cnt">${(c.followup || '').split(/\s+/).filter(Boolean).length} words</span></div>
+    <div class="msg">${esc(c.followup)}</div>
+    <div class="obtns">
+      <a class="abtn a-applied" href="${esc(c.linkedin)}" target="_blank" rel="noopener" data-ocopy="followup" data-oi="${i}">Copy follow-up + open profile ↗</a>
+      <button class="abtn a-short" data-ocopy="followup" data-oi="${i}">Copy follow-up</button>
+    </div>
+    ${showFollow ? '' : '</details>'}
+    ${(c.evidence || []).length ? `<details><summary>What the message is based on (${c.evidence.length})</summary><ul>${c.evidence.map(e => `<li>${esc(e.claim)} <span class="mono">· ${esc(e.source)}${e.checked ? ' · ' + esc(e.checked) : ''}</span></li>`).join('')}</ul></details>` : ''}
+    <div class="obtns" style="margin-top:10px">
+      ${oNext(c).map(([s, l]) => `<button class="abtn a-applied" data-oset="${s}" data-oi="${i}">${l}</button>`).join('')}
+      ${c.status !== 'skipped' && c.status !== 'replied' ? `<button class="abtn a-skip" data-oset="skipped" data-oi="${i}">Skip</button>` : ''}
+      ${(c.history || []).length > 1 ? `<button class="abtn a-undo" data-oundo="${i}">Undo</button>` : ''}
+    </div>
+    ${last ? `<div class="hint" style="margin-top:6px">Last change: ${esc(OSTAT[last.status] || last.status)} · ${esc((last.ts || '').replace('T', ' ').slice(0, 16))}</div>` : ''}
+  </div>`;
+}
+function renderOutreach(){
+  const cs = (outreach.contacts || []).map((c, i) => ({ c, i }))
+    .sort((a, b) => (a.c.priority || 99) - (b.c.priority || 99) || (b.c.created || '').localeCompare(a.c.created || ''));
+  const n = s => cs.filter(x => x.c.status === s).length;
+  $('#outStats').innerHTML = [
+    { v: n('drafted'), l: 'to send' }, { v: n('requested'), l: 'requests out' },
+    { v: n('connected') + n('followed_up'), l: 'connected' }, { v: n('replied'), l: 'replied' },
+  ].map(t => `<div class="stat"><div class="v">${t.v}</div><div class="l">${t.l}</div></div>`).join('');
+  document.querySelectorAll('#outFilters [data-of]').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.of === outFilter);
+    b.querySelector('.n').textContent = cs.filter(x => OF[b.dataset.of](x.c.status)).length;
+  });
+  const list = cs.filter(x => OF[outFilter](x.c.status));
+  $('#outList').innerHTML = list.length ? list.map(x => outCardHtml(x.c, x.i)).join('')
+    : `<p class="empty">${cs.length ? 'Nothing here right now.' : 'No outreach yet. Open a job and tap 🤝 Find decision maker; the next Claude sync drafts it.'}</p>`;
+  const todo = cs.filter(x => OF.todo(x.c.status)).length;
+  $('#nOutreach').textContent = todo || '';
+}
+$('#outFilters').addEventListener('click', e => {
+  const b = e.target.closest('[data-of]'); if (!b) return;
+  outFilter = b.dataset.of; renderOutreach();
+});
+async function saveOutreach(msg){
+  outreach.updated = new Date().toISOString();
+  await writeJSON('outreach.json', outreach, msg);
+}
+$('#outList').addEventListener('click', async e => {
+  const cp = e.target.closest('[data-ocopy]');
+  if (cp){
+    const c = outreach.contacts[+cp.dataset.oi]; if (!c) return;
+    // writeText starts inside the tap so iOS allows it; a link still opens the profile.
+    navigator.clipboard.writeText(c[cp.dataset.ocopy] || '').then(
+      () => toast(cp.dataset.ocopy === 'note' ? 'Note copied · tap Connect, then "Add a note", then paste' : 'Follow-up copied · tap Message, then paste'),
+      () => toast('Could not copy. Press and hold the text to copy it'));
+    return; // anchors carry on to the profile
+  }
+  const st = e.target.closest('[data-oset]'), un = e.target.closest('[data-oundo]');
+  if (!st && !un) return;
+  const btn = st || un; const i = +(btn.dataset.oi ?? btn.dataset.oundo);
+  const c = outreach.contacts[i]; if (!c) return;
+  const before = JSON.stringify(c);
+  btn.disabled = true;
+  if (st){
+    c.status = st.dataset.oset;
+    (c.history = c.history || []).push({ status: c.status, ts: new Date().toISOString() });
+  } else {
+    c.history.pop();
+    c.status = c.history[c.history.length - 1].status;
+  }
+  try {
+    await saveOutreach('outreach: ' + c.name + ' (' + c.employer + ') → ' + c.status);
+    toast(OSTAT[c.status] || 'Saved');
+    renderOutreach();
+  } catch(err){
+    outreach.contacts[i] = JSON.parse(before);
+    toast(saveErrMsg(err)); btn.disabled = false;
+  }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-goout]'); if (!b) return;
+  closeSheet();
+  document.querySelector('[data-tab="outreach"]').click();
+  outFilter = 'all'; renderOutreach();
+  const el = document.getElementById('oc-' + b.dataset.goout);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 /* ---------- files ---------- */
@@ -1709,7 +1878,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-07.10';
+const APP_BUILD = '2026-12-08.1';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
@@ -1853,13 +2022,15 @@ function populateFilterOptions(){
 
 /* ---------- load ---------- */
 async function loadAll(){
-  const [qd, ad, act, inb, md, fi, pf, rm, ha, pk, ast] = await Promise.all([
+  const [qd, ad, act, inb, md, fi, pf, rm, ha, pk, ast, od] = await Promise.all([
     readJSON('queue.json'), readJSON('apps.json'), readJSON('actions.json'),
     readJSON('inbox.json'), readJSON('meta.json'), readJSON('files/index.json'),
     readJSON('profiles.json'), readJSON('removed.json'), readJSON('hidden-apps.json'),
     readJSON('picks.json'), readJSON('app-status.json').catch(() => null), // optional file
+    readJSON('outreach.json').catch(() => null), // optional file
   ]);
   appStatus = ast && typeof ast === 'object' ? ast : {};
+  outreach = od && Array.isArray(od.contacts) ? od : { contacts: [] };
   jobs = qd && qd.jobs || [];
   apps = ad && ad.rows || [];
   hiddenApps = ha && ha.keys || [];
@@ -1876,7 +2047,7 @@ async function loadAll(){
   $('#fSrc').innerHTML = '<option value="">All sources</option>' + srcs.map(s => `<option>${esc(s)}</option>`).join('');
   populateFilterOptions();
   renderProfileRow();
-  renderQueue(); renderPipeline(); renderInbox(); renderFiles();
+  renderQueue(); renderPipeline(); renderInbox(); renderFiles(); renderOutreach();
 }
 
 async function start(){
