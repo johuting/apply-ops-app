@@ -392,6 +392,7 @@ details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offse
       <button class="chip" data-of="todo" aria-pressed="true">To do<span class="n"></span></button>
       <button class="chip" data-of="waiting" aria-pressed="false">Waiting<span class="n"></span></button>
       <button class="chip" data-of="replied" aria-pressed="false">Replied<span class="n"></span></button>
+      <button class="chip" data-of="recruiters" aria-pressed="false">Recruiters<span class="n"></span></button>
       <button class="chip" data-of="all" aria-pressed="false">All<span class="n"></span></button>
     </div>
     <div id="outList"></div>
@@ -1494,11 +1495,13 @@ let outreach = { contacts: [] };
 let outFilter = 'todo';
 const OSTAT = { drafted:'Drafted · not sent', requested:'Request sent', connected:'Connected · send follow-up',
   followed_up:'Follow-up sent', replied:'Replied', skipped:'Skipped' };
+const IS_REC = c => c.role === 'recruiter' || c.role === 'agency';
 const OF = {
-  todo: s => s === 'drafted' || s === 'connected',
-  waiting: s => s === 'requested' || s === 'followed_up',
-  replied: s => s === 'replied',
-  all: s => true,
+  todo: c => c.status === 'drafted' || c.status === 'connected',
+  waiting: c => c.status === 'requested' || c.status === 'followed_up',
+  replied: c => c.status === 'replied',
+  recruiters: c => IS_REC(c) && c.status !== 'skipped',
+  all: c => true,
 };
 const NOTE_MAX = 200;
 function outreachForJob(id){ return (outreach.contacts || []).filter(c => (c.job_ids || []).includes(id)); }
@@ -1521,7 +1524,7 @@ function outCardHtml(c, i){
           <a class="who" href="${esc(c.linkedin)}" target="_blank" rel="noopener">${esc(c.name)} ↗</a>
           <span class="badge b-o-${esc(c.status)}" style="margin-left:auto">${esc(OSTAT[c.status] || c.status)}</span>
         </div>
-        <div class="otitle">${esc(c.title)} · <b>${esc(c.employer)}</b></div>
+        <div class="otitle">${IS_REC(c) ? '<span class="badge">' + (c.role === 'agency' ? 'Agency recruiter' : 'Recruiter') + '</span> ' : ''}${esc(c.title)} · <b>${esc(c.employer)}</b></div>
         ${jobsTxt ? `<div class="ojobs">${jobsTxt}</div>` : ''}
         ${c.route ? `<div class="ojobs">${esc(c.route)}</div>` : ''}
         ${c.why ? `<div class="owhy">Why them: ${esc(c.why)}</div>` : ''}
@@ -1560,12 +1563,12 @@ function renderOutreach(){
   ].map(t => `<div class="stat"><div class="v">${t.v}</div><div class="l">${t.l}</div></div>`).join('');
   document.querySelectorAll('#outFilters [data-of]').forEach(b => {
     b.setAttribute('aria-pressed', b.dataset.of === outFilter);
-    b.querySelector('.n').textContent = cs.filter(x => OF[b.dataset.of](x.c.status)).length;
+    b.querySelector('.n').textContent = cs.filter(x => OF[b.dataset.of](x.c)).length;
   });
-  const list = cs.filter(x => OF[outFilter](x.c.status));
+  const list = cs.filter(x => OF[outFilter](x.c));
   $('#outList').innerHTML = list.length ? list.map(x => outCardHtml(x.c, x.i)).join('')
     : `<p class="empty">${cs.length ? 'Nothing here right now.' : 'No outreach yet. Open a job and tap 🤝 Find decision maker; the next Claude sync drafts it.'}</p>`;
-  const todo = cs.filter(x => OF.todo(x.c.status)).length;
+  const todo = cs.filter(x => OF.todo(x.c)).length;
   $('#nOutreach').textContent = todo || '';
 }
 $('#outFilters').addEventListener('click', e => {
@@ -1878,7 +1881,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-08.1';
+const APP_BUILD = '2026-12-08.2';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
