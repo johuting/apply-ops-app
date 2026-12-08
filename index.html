@@ -309,6 +309,7 @@ details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offse
       <button class="chip" data-preset="startups" aria-pressed="false">🚀 Startups</button>
       <button class="chip" data-preset="fresh" aria-pressed="false">🆕 New this week</button>
       <button class="chip" data-preset="closing" aria-pressed="false">⏳ Closing soon</button>
+      <button class="chip" data-preset="short" aria-pressed="false">☆ My shortlist</button>
     </div>
     <div class="filters">
       <input type="search" id="q" placeholder="Search title, employer, city…" aria-label="Search jobs">
@@ -569,6 +570,7 @@ function filteredJobs(){
       const d = (Date.parse(j.until) - Date.now()) / 86400000;
       if (d > 10 || d < -1) return false;
     }
+    if (shortOnly && jobStatus(j) !== 'shortlist') return false;
     return true;
   }).sort(closingSoon
     ? (a, b) => (a.until || '').localeCompare(b.until || '')
@@ -625,15 +627,9 @@ function renderQueue(){
     if (top2[j.employer].has(j.id)) return '<span class="badge b-applied">★ Top pick here</span>';
     return '';
   };
-  let lastTier = -1;
-  el.innerHTML = list.slice(0, shown).map(j => {
+  const cardHTML = j => {
     const st = jobStatus(j);
-    let head = '';
-    if (byScore){
-      const t = tierOf(j);
-      if (t !== lastTier){ lastTier = t; head = `<h3 class="sec tier-${t}">${TIER_LABELS[t]}</h3>`; }
-    }
-    return head + `<div class="card" data-id="${esc(j.id)}" role="button" tabindex="0">
+    return `<div class="card" data-id="${esc(j.id)}" role="button" tabindex="0">
       ${avatarHtml(j.employer)}
       <div class="cbody">
       <div class="row1"><span class="title">${esc(j.title)}</span></div>
@@ -657,15 +653,43 @@ function renderQueue(){
       </div>
       </div>
     </div>`;
-  }).join('');
-  $('#moreBtn').hidden = list.length <= shown;
+  };
+  // Collapsed companies: in best-match view, a multi-role company shows only
+  // its starred picks (plus anything already acted on); the rest folds behind
+  // an expander row.
+  let lastTier = -1, html = '', rendered = 0, i = 0;
+  while (i < list.length && rendered < shown){
+    const j = list[i];
+    if (byScore){
+      const t = tierOf(j);
+      if (t !== lastTier){ lastTier = t; html += `<h3 class="sec tier-${t}">${TIER_LABELS[t]}</h3>`; }
+    }
+    if (!byScore || count[j.employer] < 2){
+      html += cardHTML(j); rendered++; i++;
+      continue;
+    }
+    const emp = j.employer;
+    const block = [];
+    while (i < list.length && list[i].employer === emp){ block.push(list[i]); i++; }
+    const expanded = expandedCos.has(emp);
+    const show = expanded ? block : block.filter(x => top2[emp].has(x.id) || jobStatus(x) !== 'new');
+    const shownBlock = show.length ? show : block.slice(0, 1);
+    for (const x of shownBlock){ html += cardHTML(x); rendered++; }
+    const hiddenN = block.length - shownBlock.length;
+    if (!expanded && hiddenN > 0)
+      html += `<button class="morebtn co-expand" data-co="${esc(emp)}" style="margin:0 0 10px">▸ ${hiddenN} more role${hiddenN > 1 ? 's' : ''} at ${esc(emp)}</button>`;
+    else if (expanded)
+      html += `<button class="morebtn co-expand" data-co="${esc(emp)}" style="margin:0 0 10px">▴ Collapse ${esc(emp)}</button>`;
+  }
+  el.innerHTML = html;
+  $('#moreBtn').hidden = i >= list.length;
   // Only offer bulk removal when filters are narrowing the view — never for the whole queue.
   $('#clearBtn').hidden = !list.length || !anyFilterActive();
   $('#clearBtn').textContent = `Remove the ${list.length} jobs matching these filters…`;
 }
 function anyFilterActive(){
   return !!($('#q').value.trim() || $('#fProv').value || $('#fNoc').value || $('#fSrc').value || $('#fAge').value
-    || closingSoon
+    || closingSoon || shortOnly
     || $('#fLmia').getAttribute('aria-pressed') === 'true' || $('#fIntl').getAttribute('aria-pressed') === 'true'
     || $('#fHideSkip').getAttribute('aria-pressed') !== 'true');
 }
@@ -679,6 +703,7 @@ function resetFilters(){
   $('#fHideSkip').setAttribute('aria-pressed', 'true');
   $('#fSort').value = 'score';
   closingSoon = false;
+  shortOnly = false;
 }
 function clearPresetLook(){
   document.querySelectorAll('#presetRow .chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
@@ -687,13 +712,21 @@ $('#fReset').addEventListener('click', () => {
   resetFilters(); clearPresetLook();
   shown = 60; refreshFilterLook(); renderQueue();
 });
-let closingSoon = false;
+let closingSoon = false, shortOnly = false;
+const expandedCos = new Set();
 const PRESETS = {
   ready:    () => { $('#fLmia').setAttribute('aria-pressed','true'); $('#fIntl').setAttribute('aria-pressed','true'); },
   startups: () => { $('#fSrc').value = 'ats'; },
   fresh:    () => { $('#fAge').value = '7'; $('#fSort').value = 'new'; },
   closing:  () => { closingSoon = true; },
+  short:    () => { shortOnly = true; },
 };
+$('#queueList').addEventListener('click', e => {
+  const b = e.target.closest('.co-expand'); if (!b) return;
+  const co = b.dataset.co;
+  expandedCos.has(co) ? expandedCos.delete(co) : expandedCos.add(co);
+  renderQueue();
+});
 $('#presetRow').addEventListener('click', e => {
   const b = e.target.closest('[data-preset]'); if (!b) return;
   const wasOn = b.getAttribute('aria-pressed') === 'true';
