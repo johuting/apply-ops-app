@@ -750,6 +750,7 @@ function renderQueue(){
       </div>
       <div class="badges">
         ${pickBadge(j)}
+        ${j.like ? `<span class="badge b-skip" title="Similar to ${esc(j.like.title)}, applied ${esc(j.like.date)}">Similar to one you applied for</span>` : (j.appliedHere ? `<span class="badge b-lmia">Applied here ×${j.appliedHere.n}</span>` : '')}
         ${closesBadge(j)}
         ${j.score ? `<span class="badge ${j.score >= 60 ? 'b-applied' : 'b-src'} mono">Match ${j.score}</span>` : ''}
         ${j.lmiaC === 'yes' ? '<span class="badge b-lmiac">LMIA ✓</span>' : (j.lmia === 'yes' ? '<span class="badge b-lmia">LMIA flag</span>' : '')}
@@ -909,6 +910,8 @@ function openSheet(j){
       ${PNP.has(j.province) ? '<span class="badge b-src">PNP-favourable province</span>' : ''}
       ${badgeFor(st)}
     </div>
+    ${j.like ? `<p class="sub" style="margin:6px 0"><b>Looks like a job you already applied for:</b> ${esc(j.like.title)} (${esc(j.like.date)}). Check it is a different role before applying.</p>` : ''}
+    ${j.appliedHere ? `<p class="sub" style="margin:6px 0">You have applied to ${esc(j.employer)} ${j.appliedHere.n} time${j.appliedHere.n > 1 ? 's' : ''}. Latest: ${esc(j.appliedHere.last)} (${esc(j.appliedHere.date)}).</p>` : ''}
     <dl class="kv">
       ${j.noc ? `<dt>NOC</dt><dd class="mono">${esc(j.noc)}</dd>` : ''}
       ${j.salary ? `<dt>Salary</dt><dd class="mono">${esc(j.salary)}</dd>` : ''}
@@ -1956,7 +1959,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-08.3';
+const APP_BUILD = '2026-12-09.1';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
