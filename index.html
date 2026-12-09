@@ -1374,7 +1374,7 @@ function queueTimelineHtml(j){
     const made = docsMadeAt(j.id, '');
     if (made) tl.push({ d: fmtDay(made), txt: 'Tailored CV and cover letter made' });
     const a = actions[j.id];
-    if (a) tl.push({ d: a.ts ? fmtDay(Date.parse(a.ts)) : '', txt: ACT_TXT[a.action] || a.action, hit: a.action === 'applied' });
+    if (a) tl.push({ d: a.ts ? fmtDay(Date.parse(a.ts)) : '', txt: /gmail draft saved/i.test(a.note || '') ? 'Gmail draft saved with CV and cover attached. Open Gmail Drafts, check it and press Send.' : (ACT_TXT[a.action] || a.action), hit: a.action === 'applied' || /gmail draft saved/i.test(a.note || '') });
     if (!a) tl.push({ d: '', txt: 'Not applied yet' });
   }
   return `<h3 class="sec" style="margin:14px 0 6px">${appE ? 'Your application' : 'Where this job is'}</h3>
@@ -2024,7 +2024,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- my details (device-local autofill helper) ---------- */
-const APP_BUILD = '2026-12-09.2';
+const APP_BUILD = '2026-12-09.3';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
