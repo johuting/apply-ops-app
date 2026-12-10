@@ -2030,9 +2030,11 @@ document.addEventListener('click', async e => {
 function laneBadge(j){
   const k = j.lane && j.lane.k; if (!k) return '';
   const m = { gts: ['Fast permit', 'b-applied'], aip: ['Atlantic', 'b-applied'], rcip: ['Rural pilot', 'b-applied'], high: ['High-wage LMIA', 'b-src'], low: ['Low-wage LMIA', 'b-lmia'], check: ['Check pay', 'b-lmia'], blocked: ['Permit blocked', 'b-skip'] }[k];
+  if (m && (k === 'aip' || k === 'rcip') && j.lane.designated === true) { m[0] += ': designated'; }
+  if (m && (k === 'aip' || k === 'rcip') && j.lane.designated === false) { m[0] += ': not designated'; m[1] = 'b-lmia'; }
   return m ? `<span class="badge ${m[1]}" title="${esc(j.lane.label)}">${m[0]}</span>` : '';
 }
-const APP_BUILD = '2026-12-09.4';
+const APP_BUILD = '2026-12-09.5';
 const ME_FIELDS = [
   ['name','Full name'],['email','Email'],['phone','Phone'],
   ['street','Street address'],['city','City'],['province','County / Province'],['postal','Postcode'],
